@@ -30,8 +30,9 @@ draft), WP-02 (#51), WP-03 PR A (#49) and PR B (#60), WP-04 (#48 and
 its one-PR-each siblings), WP-05 (#50, #57), WP-06 PR A (#63) and PR B
 (#64), WP-07 PR A (#67), Winter Holiday with the founder's imagery and
 20 % see-through surfaces (#55), Spooky the same way (#70), and the docs
-follow-ups (#65, #66, #68, #69). The `pr-assets/*` screenshot branches
-and the session worktrees are deleted.
+follow-ups (#65, #66, #68, #69). The `pr-assets/*` screenshot branches,
+the session worktrees and the merged local branches are deleted (the
+laptop checkout holds only `main`).
 
 **Not released.** The kiosk is on v1.8.0. Everything above ships in
 v1.9.0, which the founder cuts at the kiosk (decision 1); the kiosk
@@ -46,9 +47,7 @@ waits on four founder answers that PR A's report asks for. Kickoff:
 
 **Open founder items, remote:** the four WP-08 questions (after PR A);
 CrucibleWebsite's feedback change-history row; awesome-rootboard's
-pending PR; the `bufferutil` removal proposal from WP-04 (e). The two
-orphaned `node` dev-server processes on the laptop (ports 5000 and 5001)
-are not project state; end them before the next `npm run dev`.
+pending PR; the `bufferutil` removal proposal from WP-04 (e).
 
 **Current theme state:** `docs/plans/theme-system/STATUS-2026-11.md`,
 "Where things stand, 2026-11-28".
