@@ -69,6 +69,32 @@ describe("SQLiteStorage on the native module", () => {
     expect(await store.deleteAllCalendarEvents()).toBe(1);
   });
 
+  test("the sync cleanup keeps an event added after the sync read Google's list", async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await store.createCalendarEvent(event("gone-from-google", "2026-11-24T09:00:00Z", "2026-11-24T10:00:00Z"));
+    await pause();
+    const listStartedAt = new Date();
+    await pause();
+    await store.createCalendarEvent(event("added-mid-sync", "2026-11-25T09:00:00Z", "2026-11-25T10:00:00Z"));
+
+    // Neither id is in the list the sync read: one was deleted at Google,
+    // the other did not exist yet.
+    expect(await store.deleteCalendarEventsByCalendarNotIn("primary", ["other"], listStartedAt)).toBe(1);
+    const left = await store.getCalendarEvents(new Date("2026-11-01T00:00:00Z"), new Date("2026-12-01T00:00:00Z"));
+    expect(left.map((e) => e.googleEventId)).toEqual(["added-mid-sync"]);
+
+    // The same rule when the list came back empty.
+    await store.createCalendarEvent(event("old-again", "2026-11-26T09:00:00Z", "2026-11-26T10:00:00Z"));
+    expect(await store.deleteCalendarEventsByCalendarNotIn("primary", [], listStartedAt)).toBe(0);
+    // A row with no creation time counts as old.
+    const raw = new Database(dbPath);
+    raw.prepare("UPDATE calendar_events SET created_at = NULL WHERE google_event_id = 'old-again'").run();
+    raw.close();
+    expect(await store.deleteCalendarEventsByCalendarNotIn("primary", [], listStartedAt)).toBe(1);
+    // Without a cutoff (a calendar being removed) everything goes.
+    expect(await store.deleteCalendarEventsByCalendarNotIn("primary", [])).toBe(1);
+  });
+
   test("app state upserts and data survives a reopen", async () => {
     await store.setAppState("chores", "one");
     await store.setAppState("chores", "two");
