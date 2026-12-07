@@ -193,13 +193,20 @@ export class SQLiteStorage implements IStorage {
     return row ? this.rowToCalendarEvent(row) : undefined;
   }
 
-  async deleteCalendarEventsByCalendarNotIn(calendarId: string, googleEventIds: string[]): Promise<number> {
-    if (googleEventIds.length === 0) {
-      const result = this.db.prepare('DELETE FROM calendar_events WHERE calendar_id = ?').run(calendarId);
-      return result.changes;
+  async deleteCalendarEventsByCalendarNotIn(calendarId: string, googleEventIds: string[], createdBefore?: Date): Promise<number> {
+    const conditions = ['calendar_id = ?'];
+    const params: string[] = [calendarId];
+    if (googleEventIds.length > 0) {
+      conditions.push(`google_event_id NOT IN (${googleEventIds.map(() => '?').join(',')})`);
+      params.push(...googleEventIds);
     }
-    const placeholders = googleEventIds.map(() => '?').join(',');
-    const result = this.db.prepare(`DELETE FROM calendar_events WHERE calendar_id = ? AND google_event_id NOT IN (${placeholders})`).run(calendarId, ...googleEventIds);
+    if (createdBefore) {
+      // created_at is an ISO-8601 UTC string, so text order is time order.
+      // A row with no creation time is treated as old, never spared.
+      conditions.push('(created_at IS NULL OR created_at < ?)');
+      params.push(createdBefore.toISOString());
+    }
+    const result = this.db.prepare(`DELETE FROM calendar_events WHERE ${conditions.join(' AND ')}`).run(...params);
     return result.changes;
   }
 

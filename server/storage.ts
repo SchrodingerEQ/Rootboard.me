@@ -17,7 +17,13 @@ export interface IStorage {
   deleteCalendarEvent(id: number): Promise<boolean>;
   getCalendarEventByGoogleIdAndCalendar(googleEventId: string, calendarId: string): Promise<CalendarEvent | undefined>;
 
-  deleteCalendarEventsByCalendarNotIn(calendarId: string, googleEventIds: string[]): Promise<number>;
+  /**
+   * Deletes a calendar's cached events whose Google id is not in the list.
+   * With `createdBefore` (a sync's cleanup), rows created at or after that
+   * moment are kept: an event added on the kiosk while the sync was reading
+   * Google's list is not in the list, and must not be dropped for it.
+   */
+  deleteCalendarEventsByCalendarNotIn(calendarId: string, googleEventIds: string[], createdBefore?: Date): Promise<number>;
   deleteCalendarEventsEndedBefore(cutoff: Date): Promise<number>;
   /** Empties the synced-event cache (Google sign-in and sign-out, brief 02). */
   deleteAllCalendarEvents(): Promise<number>;

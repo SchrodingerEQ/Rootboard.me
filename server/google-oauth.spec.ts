@@ -457,6 +457,30 @@ describe("the calendar service through the seam", () => {
     expect(storageMock.deleteCalendarEventsByCalendarNotIn).not.toHaveBeenCalled();
   });
 
+  test("a sync's cleanup spares events added after it started reading Google's list", async () => {
+    const oauth = newService();
+    await signIn(oauth);
+    const calendar = calendarFor(oauth);
+    let release!: () => void;
+    google.eventsGate = new Promise<void>((resolve) => (release = resolve));
+    const before = Date.now();
+    const sync = calendar.syncCalendarEvents(new Date("2026-11-01"), new Date("2026-12-01"));
+    await vi.waitFor(() => expect(google.apiRequests.some((r) => r.path.endsWith("/events"))).toBe(true));
+    // While Google's answer is on its way, someone adds an event on the kiosk.
+    await new Promise((r) => setTimeout(r, 20));
+    const addedAt = Date.now();
+    release();
+    await sync;
+
+    // The cleanup is told when the list was read, so storage keeps anything
+    // created after that (the list cannot contain it).
+    expect(storageMock.deleteCalendarEventsByCalendarNotIn).toHaveBeenCalledTimes(1);
+    const cutoff = (storageMock.deleteCalendarEventsByCalendarNotIn.mock.calls[0] as unknown[])[2] as Date;
+    expect(cutoff).toBeInstanceOf(Date);
+    expect(cutoff.getTime()).toBeGreaterThanOrEqual(before);
+    expect(cutoff.getTime()).toBeLessThan(addedAt);
+  });
+
   test("signed in, adding or removing a calendar is refused without calling Google", async () => {
     const oauth = newService();
     await signIn(oauth);

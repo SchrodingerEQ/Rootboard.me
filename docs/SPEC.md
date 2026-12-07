@@ -232,7 +232,10 @@ even with a token.
   - Per calendar: paginated `events.list` (`singleEvents:true`,
     `orderBy:startTime`, `maxResults:2500`), upsert by
     `(googleEventId, calendarId)`, then delete local events for that
-    calendar not present in the sync (handles cancellations).
+    calendar not present in the sync (handles cancellations). The delete
+    spares rows created after that calendar's listing began: an event
+    added on the kiosk while the sync was reading Google's list is not in
+    the list, and would otherwise vanish until the next sync.
   - **Retention sweep:** after syncing, events that ended more than
     3 months ago are pruned.
   - `lastSyncAt` records the last **successful** sync; failures set

@@ -312,6 +312,10 @@ export class GoogleCalendarService {
           let pageToken: string | undefined = undefined;
           let totalEventsForCalendar = 0;
           const syncedGoogleIds: string[] = [];
+          // Taken before the first page is requested: an event added on the
+          // kiosk after this is missing from Google's answer, and the
+          // cleanup below must not take it for one deleted at Google.
+          const listStartedAt = new Date();
 
           // Paginate through all events for this calendar
           do {
@@ -360,7 +364,7 @@ export class GoogleCalendarService {
 
           // Clean up events that were deleted/cancelled in Google Calendar
           stopIfAccountChanged();
-          const removedCount = await storage.deleteCalendarEventsByCalendarNotIn(calendarId, syncedGoogleIds);
+          const removedCount = await storage.deleteCalendarEventsByCalendarNotIn(calendarId, syncedGoogleIds, listStartedAt);
           if (removedCount > 0) {
             console.log(`Removed ${removedCount} stale events from calendar: ${logPrivate(calendar.summary)}`);
           }
