@@ -1400,6 +1400,10 @@ back.
   stored report. With no connection Send says "Feedback needs a
   connection…", the draft survives reloads and restarts, and it is
   prefilled on the next open. It is never sent in the background.
+  Each of the two requests gives up after 20 seconds, so a connection
+  that stalls no longer leaves Send on "Sending…": Send says the service
+  took too long, and whether the report was not sent (the first request)
+  or may have arrived (the second), and the draft is kept either way.
   Closing the dialog before tapping Send keeps nothing.
 - **On-screen keyboard:** the default fields (a textarea, an email
   input) are OSK-eligible (3.3). The dialog is positioned like the app's

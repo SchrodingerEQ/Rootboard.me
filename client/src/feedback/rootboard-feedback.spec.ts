@@ -139,6 +139,17 @@ describe("Rootboard's feedback client", () => {
     expect(hasFeedbackDraft(storage)).toBe(false);
   });
 
+  test("a connection that stalls: Send gives up, says so, and the draft survives", async () => {
+    const storage = new MemoryStorage();
+    const stalled = (() => new Promise(() => {})) as unknown as typeof globalThis.fetch;
+    const client = createRootboardFeedbackClient({ context, drafts: localStorageDrafts(storage), nav, now, fetch: stalled, timeoutMs: 20 });
+
+    const failed = await client.send(input);
+    expect(failed).toMatchObject({ ok: false, code: "timeout" });
+    expect(failed.ok === false && failed.message).toMatch(/took too long to answer, so your report was not sent/);
+    expect(hasFeedbackDraft(storage)).toBe(true);
+  });
+
   test("the draft lives under one localStorage key", async () => {
     const storage = new MemoryStorage();
     const drafts = localStorageDrafts(storage);

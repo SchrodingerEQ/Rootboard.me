@@ -77,7 +77,9 @@ export const DEFAULT_STRINGS = Object.freeze({
   draftLoadFailed: "Your saved draft could not be read in this browser.",
 });
 
-/** @typedef {Partial<typeof DEFAULT_STRINGS>} Strings */
+/** Any sentence may be replaced with any text: the values are `string`, not
+ *  the English defaults' literal types.
+ *  @typedef {Partial<Record<keyof typeof DEFAULT_STRINGS, string>>} Strings */
 
 /**
  * What a host's own text control receives when it replaces the defaults
@@ -207,8 +209,9 @@ export function useFeedbackFlow(client, options = {}) {
       setStep("done");
     } else {
       // Keep the form as it is; the draft is already in the host's store. A
-      // used or failed Turnstile token must not be sent twice.
-      if (result.code.startsWith("turnstile_")) {
+      // used or failed Turnstile token must not be sent twice, and after a
+      // report that got no answer in time the server may have used it.
+      if (result.code.startsWith("turnstile_") || result.code === "timeout_unconfirmed") {
         setTurnstileToken(null);
         setTurnstileAttempt((n) => n + 1);
       }

@@ -1,4 +1,4 @@
-crucible-feedback c758bc87208f0f47532ff4540a3fe1e2edd69373  (main, 2026-11-23)
+crucible-feedback 17545fe174bb8bf1d02dd55975007eeb063f1cf2  (main, 2026-12-06)
 files: feedback-client.js (clients/core), feedback-dialog.jsx (clients/react/feedback-dialog.js)
 
 Copied unchanged except: feedback-dialog.js renamed to .jsx so Vite parses
