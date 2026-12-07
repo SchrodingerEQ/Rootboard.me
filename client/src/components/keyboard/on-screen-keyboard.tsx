@@ -8,6 +8,7 @@ import {
   insertText,
   isInsideOsk,
   isTouchCapable,
+  keyAtTap,
   shouldShowKeyboard,
   type KeyDef,
   type OskLayer,
@@ -201,18 +202,16 @@ export function OnScreenKeyboard() {
       onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        const keyEl = (e.target as HTMLElement).closest<HTMLElement>("[data-osk-row][data-osk-col]");
-        if (!keyEl) return;
-        const r = Number(keyEl.getAttribute("data-osk-row"));
-        const c = Number(keyEl.getAttribute("data-osk-col"));
-        const key = rows[r]?.[c];
+        // Null means the tap landed in the dead space between keys or on
+        // the panel's edge: swallowed above, and nothing typed.
+        const key = keyAtTap(rows, e.target as HTMLElement);
         if (key) handleKey(key);
       }}
       // Floating boxed panel, lifted off the bottom edge. The background is a
       // SOLID color on purpose (the old hsl(var(--google-light-gray),...) was
       // an undefined variable — invalid CSS, so the whole panel was
       // transparent and the app showed through between the keys).
-      className="fixed bottom-4 left-1/2 z-[60] w-[min(64rem,calc(100vw-24px))] -translate-x-1/2 select-none rounded-2xl border-2 border-[var(--rb-key-panel-border)] bg-[var(--rb-key-panel-bg)] p-1.5 shadow-[0_8px_28px_var(--rb-shadow-panel)]"
+      className="fixed bottom-4 left-1/2 z-[60] w-[min(64rem,calc(100vw-24px))] -translate-x-1/2 select-none rounded-2xl border-2 border-[var(--rb-key-panel-border)] bg-[var(--rb-key-panel-bg)] p-0.5 shadow-[0_8px_28px_var(--rb-shadow-panel)]"
       // pointerEvents auto is LOAD-BEARING: modal Radix dialogs set
       // `pointer-events: none` on document.body, and this keyboard is portaled
       // into body — without the explicit re-enable, every tap falls through
@@ -228,14 +227,17 @@ export function OnScreenKeyboard() {
               const active = key.type === "ctrl" && key.action === "shift" && shift;
               return (
                 // The CELL is the touch target (it carries the row/col dispatch
-                // attributes), padded so the visual gaps between keys are still
-                // pressable — the panel has no dead zones, and every tap lands
-                // on the key whose visual it is nearest.
+                // attributes) and is exactly the key's visible shape. The 12px
+                // between keys is the cells' margin, which belongs to no cell:
+                // a tap there is dead space. It types nothing, and the panel's
+                // handlers above still swallow it, so it cannot reach the
+                // screen behind or close the keyboard. A near miss on ⌫ used
+                // to land on Done, which sits directly under it.
                 <div
                   key={c}
                   data-osk-row={r}
                   data-osk-col={c}
-                  className="group p-[3px]"
+                  className="group m-[6px]"
                   style={{ flexGrow: key.type === "ctrl" ? (key.flex ?? 1) : 1, flexBasis: 0, minWidth: 0 }}
                 >
                   <button

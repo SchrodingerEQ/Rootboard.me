@@ -11,6 +11,7 @@ import {
   isEditableTarget,
   isInsideOsk,
   isTouchCapable,
+  keyAtTap,
   lastGraphemeLength,
   shouldShowKeyboard,
 } from "./osk.ts";
@@ -174,6 +175,25 @@ check("emoji set avoids ZWJ sequences (kiosk font compatibility)", () => {
   for (const k of EMOJI_ROWS.flat()) {
     if (k.type === "char") assert.ok(!k.value.includes("‍"), k.value);
   }
+});
+
+console.log("keyAtTap (dead space between keys)");
+// A stand-in for the tapped element: `cell` is what closest() finds.
+const tapOn = (cell: { row: number; col: number } | null) => ({
+  closest: () =>
+    cell && { getAttribute: (name: string) => String(name === "data-osk-row" ? cell.row : cell.col) },
+});
+check("a tap on a key's cell presses that key", () => {
+  assert.deepEqual(keyAtTap(LETTER_ROWS, tapOn({ row: 0, col: 0 })), LETTER_ROWS[0][0]);
+  const done = keyAtTap(LETTER_ROWS, tapOn({ row: 3, col: LETTER_ROWS[3].length - 1 }));
+  assert.ok(done?.type === "ctrl" && done.action === "done");
+});
+check("a tap between keys (no cell under it) presses nothing", () => {
+  assert.equal(keyAtTap(LETTER_ROWS, tapOn(null)), null);
+  assert.equal(keyAtTap(LETTER_ROWS, null), null);
+});
+check("a cell that is not in the current layer presses nothing", () => {
+  assert.equal(keyAtTap(LETTER_ROWS, tapOn({ row: 9, col: 0 })), null);
 });
 
 console.log(`\nAll ${passed} assertions passed.`);

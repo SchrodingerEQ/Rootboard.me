@@ -688,8 +688,15 @@ volume (`fs.statfsSync`), Wi-Fi self-heal count, config warnings
   bubbling `input` event. Backspace deletes whole **graphemes**
   (`Intl.Segmenter`) so surrogate pairs / variation selectors are never
   split. "Done" blurs everything.
-- Kiosk defenses (all load-bearing, pinned by `osk.test.ts`): whole cell
-  is the touch target; non-passive `touchstart` preventDefault;
+- Key spacing (decision 0028): a key's touch target is its visible shape
+  and nothing more. Keys sit 12 px apart, and that space is dead: a tap
+  there, or on the panel's edge, types nothing (`keyAtTap` returns
+  null), and the panel still swallows it, so it does not reach the screen
+  behind, move focus or close the keyboard. Before v1.9.0 each key's
+  touch target reached halfway into the gap, so a near miss on ⌫ pressed
+  Done, the key under it.
+- Kiosk defenses (all load-bearing, pinned by `osk.test.ts`): a tap
+  between keys presses nothing; non-passive `touchstart` preventDefault;
   pointer-down preventDefault/stopPropagation so Radix outside-click
   doesn't close dialogs; explicit `pointerEvents: "auto"` because modal
   Radix sets `pointer-events: none` on body and the OSK portals into

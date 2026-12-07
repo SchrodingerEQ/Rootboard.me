@@ -92,6 +92,26 @@ export function isInsideOsk(
   return !!el?.closest?.('[data-osk="true"]');
 }
 
+/** The selector for one key's touch target: its cell, which is the key's
+ *  visible shape and carries the key's row and column. */
+export const OSK_KEY_CELL = "[data-osk-row][data-osk-col]";
+
+/**
+ * The key a tap on the keyboard panel landed on, or null when it landed in
+ * the dead space between keys (or on the panel's edge), where no cell is.
+ * A near miss must type nothing rather than press the neighbouring key.
+ */
+export function keyAtTap(
+  rows: KeyDef[][],
+  target: { closest?: (selector: string) => { getAttribute(name: string): string | null } | null } | null | undefined,
+): KeyDef | null {
+  const cell = target?.closest?.(OSK_KEY_CELL);
+  if (!cell) return null;
+  const row = Number(cell.getAttribute("data-osk-row"));
+  const col = Number(cell.getAttribute("data-osk-col"));
+  return rows[row]?.[col] ?? null;
+}
+
 export type OskLayer = "letters" | "symbols" | "emoji";
 
 // A keyboard key is either a literal character to type, or a named control.
