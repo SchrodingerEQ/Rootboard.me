@@ -94,7 +94,7 @@ export function isInsideOsk(
 
 /** The selector for one key's touch target: its cell, which is the key's
  *  visible shape and carries the key's row and column. */
-export const OSK_KEY_CELL = "[data-osk-row][data-osk-col]";
+const OSK_KEY_CELL = "[data-osk-row][data-osk-col]";
 
 /**
  * The key a tap on the keyboard panel landed on, or null when it landed in
