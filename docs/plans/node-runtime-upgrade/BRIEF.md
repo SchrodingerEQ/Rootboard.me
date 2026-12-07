@@ -9,6 +9,11 @@ step 3 is dropped; steps 1, 4 and 6 are the founder's, on the
 first-day-back list in that folder's README.
 2026-11-24: step 2 merged (#49); step 5 moved the lock to 12.11.1 in
 WP-03 PR B (#60).
+2026-12-06: steps 1 and 4 done. The founder chose to upgrade the
+reference kiosk in place (step 4) instead of the wipe and reinstall
+decision 0025 describes; it now runs Node 24.23.0 and took v1.9.0
+through its own updater. The clean-install test the wipe was to double
+as is still owed (`TASKS.md`).
 **Type:** Maintenance. No new feature; the goal is that kiosks keep
 updating and that the dependency upgrades waiting on the Pi's Node
 version can go ahead.
@@ -121,6 +126,25 @@ need the physical kiosk, so they are the founder's to do.
    start on a new Node major until it is installed again. Then run a
    normal one-tap update and confirm the calendar, the update screen
    and the rollback path still work.
+   **Done 2026-12-06**, over SSH, with the app stopped and backed up
+   first. What happened, for the next person:
+   - The kiosk's Node 20 was Debian's own `nodejs` package (Debian 13),
+     with Debian's `npm` 9.2. Installing NodeSource's `nodejs` 24
+     replaced it and removed Debian's `npm` and about 137 packages that
+     came with it (the `node-*` libraries, and Debian's `eslint`,
+     `webpack` and `terser`). Nothing on the kiosk used them; NodeSource's
+     package brings its own npm (11.21.3).
+   - On v1.8.0: `npm install --include=dev`, `npm rebuild
+     better-sqlite3` and `npm run build`. The module (12.4.6) loaded on
+     Node 24 with no compiler. The app started, Google stayed connected
+     and the settings and calendar were as before.
+   - npm 11.21 prints an "install scripts not yet covered by
+     allowScripts" warning for `better-sqlite3`, `bufferutil` and
+     `esbuild`. It is a warning only: the scripts still ran, and a test
+     install of `better-sqlite3` 12.11.1 fetched its ready-made build.
+   - The update to v1.9.0 through the app's updater took about 40
+     seconds, moved the module to 12.11.1, and survived a reboot. The
+     rollback path was not exercised.
 5. **Move the lock forward.** `npm install better-sqlite3@<version>`
    with npm 11 (see `CLAUDE.md` on the lockfile), then `npm run check`,
    `npm test` and `npm run lint`. The version is the implementer's
