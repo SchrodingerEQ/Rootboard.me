@@ -50,12 +50,11 @@ are.
 | On Windows with Node 24.22.3 the current lock installs; lint and typecheck pass; of 979 tests, 973 pass, 5 fail and 1 is skipped. | Run on a development PC. The 5 failures are the file-mode assertions in `server/google-oauth.spec.ts`, which Windows cannot satisfy (see `TASKS.md`) |
 | The updater runs `npm install --include=dev` and `npm run build` on the kiosk, rolls back if either fails, and never checks or changes the Node version. | `server/services/updateService.ts` `applyUpdate`; `scripts/start.sh` |
 | The diagnostics screen shows the kiosk's Node version. | `server/services/diagnosticsService.ts`; `client/src/lib/diagnostics-rows.ts` |
+| The reference kiosk runs Node v20.19.2, on v1.8.0 (2026-12-06, before its wipe and reinstall on Node 24). | The kiosk's diagnostics, read over the paired LAN API (`GET /api/system/diagnostics`, `nodeVersion`) |
 | Vite 8 (needs Node 20.19+ or 22.12+) and ESLint 10 (needs Node 20.19+ or 22.13+) are held back until the Pi's Node version is checked. A kiosk on Node 20.19 or later already meets both. | `TASKS.md` standing npm audit item; decision 0024 |
 
 **Not checked:**
 
-- Which Node version the reference kiosk actually runs. Read it from the
-  diagnostics screen.
 - Whether a Node 20 kiosk can compile `better-sqlite3` during an update.
   When no ready-made build exists the module's install script falls back
   to compiling, which needs a C++ compiler, `make` and Python on the Pi.
@@ -96,6 +95,7 @@ need the physical kiosk, so they are the founder's to do.
 
 1. **Find out what the reference kiosk runs (founder).** Read the Node
    version from its diagnostics screen and record it here.
+   **Done 2026-12-06:** v20.19.2 (section 2).
 2. **Change what new installs get.** Update `INSTALLATION.md` step 5 and
    the command shown in `client/src/pages/setup.tsx` to the chosen
    version (decisions 1 and 4). Move CI to the same version. Add an
