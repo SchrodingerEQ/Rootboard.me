@@ -2,7 +2,7 @@
 // the Settings main screen, and the shared Crucible feedback dialog opened
 // from it. The dialog's steps, review text and send are the shared client's
 // (client/src/feedback/); this file only configures it for Rootboard.
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import { ChevronRight, MessageSquare } from "lucide-react";
 import { FeedbackDialog } from "@/feedback/feedback-dialog.jsx";
 import {
@@ -17,10 +17,7 @@ import "@/feedback/rootboard-feedback.css";
 export const FEEDBACK_REVIEW_HINT =
   "Nothing is sent until you press Send. Feedback you choose to send goes to the Crucible feedback service. It contains what this screen shows and nothing else.";
 
-// The shared dialog types `strings` from its frozen defaults, so each value's
-// type is that exact English sentence and no override would type-check. The
-// cast is the only way to pass one until crucible-feedback widens the type.
-const DIALOG_STRINGS = { reviewHint: FEEDBACK_REVIEW_HINT } as unknown as ComponentProps<typeof FeedbackDialog>["strings"];
+const DIALOG_STRINGS = { reviewHint: FEEDBACK_REVIEW_HINT };
 
 /** The Settings main-screen row. `open` is the popover's open state; the
  *  draft marker is read from storage whenever the row renders. */

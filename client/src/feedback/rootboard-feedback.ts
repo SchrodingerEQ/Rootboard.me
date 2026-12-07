@@ -83,6 +83,7 @@ interface RootboardFeedbackOptions {
   baseUrl?: string;
   fetch?: typeof fetch;
   now?: () => Date;
+  timeoutMs?: number;
 }
 
 export function createRootboardFeedbackClient(options: RootboardFeedbackOptions): FeedbackClient {
@@ -97,5 +98,6 @@ export function createRootboardFeedbackClient(options: RootboardFeedbackOptions)
     baseUrl: options.baseUrl ?? FEEDBACK_BASE_URL,
     fetch: options.fetch,
     now: options.now,
+    timeoutMs: options.timeoutMs,
   });
 }

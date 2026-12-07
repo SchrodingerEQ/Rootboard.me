@@ -376,6 +376,9 @@ const SERVER_MESSAGES = {
 /** @type {Record<string, string>} */
 const CLIENT_MESSAGES = {
   no_connection: CONNECTION_NEEDED,
+  timeout: `The feedback service took too long to answer, so your report was not sent. ${SEND_AGAIN}`,
+  timeout_unconfirmed:
+    "The feedback service took too long to confirm your report, so it may or may not have arrived. Your draft is kept on this device; tap Send again to be sure.",
   bad_response: `The feedback service gave an unexpected answer. ${TRY_LATER}`,
   draft_not_saved:
     "Your draft could not be saved on this device, so nothing was sent. Copy your message somewhere safe and try again.",
@@ -410,8 +413,16 @@ export function errorMessage(code, detail) {
  *   baseUrl?: string,
  *   fetch?: typeof fetch,
  *   now?: () => Date,
+ *   timeoutMs?: number,
  * }} ClientConfig
  */
+
+/** How long one request may take before `send` gives up with `timeout`.
+ *  Without a limit, a connection that stalls leaves Send waiting for ever. */
+export const DEFAULT_TIMEOUT_MS = 20_000;
+
+/** The longest delay a timer can hold; setTimeout fires at once past it. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 /**
  * @typedef {object} FeedbackClient
@@ -420,6 +431,8 @@ export function errorMessage(code, detail) {
  * @property {(input: UserInput) => Promise<SendResult>} send
  *   Call only when the user taps Send. Keeps the draft first, then
  *   POST /v1/ticket, then POST /v1/feedback. Clears the draft on success.
+ *   Each request gives up after `timeoutMs`: code `timeout` for the ticket
+ *   request, `timeout_unconfirmed` for the report itself.
  *   Never retries; never throws for network or server failures (those come
  *   back as `{ ok: false }`), only for developer errors.
  * @property {(input: Pick<UserInput, "kind" | "message" | "contact">) => Promise<void>} saveDraft
@@ -443,6 +456,10 @@ export function createFeedbackClient(config) {
   }
   const fetchImpl = config.fetch ?? ((input, init) => fetch(input, init));
   const now = config.now ?? (() => new Date());
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (typeof timeoutMs !== "number" || !(timeoutMs > 0) || timeoutMs > MAX_TIMEOUT_MS) {
+    throw new TypeError(`feedback-client: config.timeoutMs must be a number of milliseconds from 1 to ${MAX_TIMEOUT_MS}`);
+  }
 
   /** @param {Pick<UserInput, "kind" | "message" | "contact">} input */
   async function saveDraft(input) {
@@ -468,7 +485,7 @@ export function createFeedbackClient(config) {
         return fail("draft_not_saved");
       }
 
-      const ticket = await post(fetchImpl, `${baseUrl}/v1/ticket`, {
+      const ticket = await post(fetchImpl, timeoutMs, `${baseUrl}/v1/ticket`, {
         product: payload.product,
         version: payload.version,
         platform: payload.platform,
@@ -477,7 +494,10 @@ export function createFeedbackClient(config) {
       const issued = ticket.body.ticket;
       if (typeof issued !== "string") return fail("bad_response", ticket.status);
 
-      const sent = await post(fetchImpl, `${baseUrl}/v1/feedback`, { ...payload, ticket: issued });
+      const sent = await post(fetchImpl, timeoutMs, `${baseUrl}/v1/feedback`, { ...payload, ticket: issued });
+      // The report left the device and no answer came back in time: it may
+      // be stored. Say so, not "was not sent".
+      if (!sent.ok && sent.code === "timeout") return fail("timeout_unconfirmed", sent.status);
       if (!sent.ok) return sent;
 
       // The report is stored and the ticket consumed. A store that now
@@ -505,33 +525,70 @@ export function createFeedbackClient(config) {
 
 /**
  * One JSON POST. A thrown fetch (offline, DNS, refused) is `no_connection`;
- * a non-JSON or shapeless body is `bad_response`; an `{ error }` body is
- * mapped through `errorMessage`. Nothing here retries.
+ * no complete answer within `timeoutMs` is `timeout`; a non-JSON or
+ * shapeless body is `bad_response`; an `{ error }` body is mapped through
+ * `errorMessage`. Nothing here retries.
  * @param {typeof fetch} fetchImpl
+ * @param {number} timeoutMs
  * @param {string} url
  * @param {unknown} body
  * @returns {Promise<{ ok: true, status: number, body: Record<string, unknown> } | SendFailure>}
  */
-async function post(fetchImpl, url, body) {
-  /** @type {Response} */
-  let response;
-  try {
-    response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    return fail("no_connection");
-  }
+async function post(fetchImpl, timeoutMs, url, body) {
+  // The timer covers the whole exchange, headers and body: a link can stall
+  // after the status line too. Aborting frees the connection; the race is
+  // what ends the wait, so a fetch that ignores the signal still times out.
+  const controller = new AbortController();
+  let timedOut = false;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  /** @type {Promise<"timeout">} */
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      resolve("timeout");
+    }, timeoutMs);
+  });
 
-  /** @type {unknown} */
-  let parsed;
   try {
-    parsed = await response.json();
-  } catch {
-    return fail("bad_response", response.status);
+    /** @type {Response | "timeout"} */
+    let response;
+    try {
+      response = await Promise.race([
+        fetchImpl(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        }),
+        limit,
+      ]);
+    } catch {
+      return fail(timedOut ? "timeout" : "no_connection");
+    }
+    if (response === "timeout") return fail("timeout");
+
+    /** @type {unknown} */
+    let parsed;
+    try {
+      parsed = await Promise.race([response.json(), limit]);
+    } catch {
+      return fail(timedOut ? "timeout" : "bad_response", response.status);
+    }
+    if (timedOut) return fail("timeout", response.status);
+    return answer(response, parsed);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/**
+ * @param {Response} response
+ * @param {unknown} parsed  The response's JSON body.
+ * @returns {{ ok: true, status: number, body: Record<string, unknown> } | SendFailure}
+ */
+function answer(response, parsed) {
   if (!isPlainObject(parsed)) return fail("bad_response", response.status);
   if (response.ok) return { ok: true, status: response.status, body: parsed };
 
