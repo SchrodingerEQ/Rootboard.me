@@ -11,7 +11,6 @@ interface ScreensaverConfig {
 interface ScreensaverState {
   isActive: boolean;
   isIdle: boolean;
-  lastActivity: number;
 }
 
 const dispatchScreensaverEvent = (isActive: boolean) => {
@@ -23,8 +22,7 @@ const dispatchScreensaverEvent = (isActive: boolean) => {
 export const useScreensaver = (config: ScreensaverConfig) => {
   const [state, setState] = useState<ScreensaverState>({
     isActive: false,
-    isIdle: false,
-    lastActivity: Date.now()
+    isIdle: false
   });
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
@@ -74,15 +72,19 @@ export const useScreensaver = (config: ScreensaverConfig) => {
       setState(prev => ({
         ...prev,
         isActive: false,
-        isIdle: false,
-        lastActivity: Date.now()
+        isIdle: false
       }));
       applyBrightness(originalBrightnessRef.current);
       dispatchScreensaverEvent(false);
       window.dispatchEvent(new CustomEvent('screensaver-exit'));
-    } else {
-      setState(prev => ({ ...prev, lastActivity: Date.now() }));
     }
+    // While awake, activity restarts the timer and touches NO React state.
+    // This runs from capture-phase document listeners outside React, on
+    // every tap. A setState here made React re-render the whole AppShell
+    // in the middle of the click, before its own handler ran, and that
+    // render wrote the old `checked` back onto a controlled checkbox: the
+    // tap never reached onChange, so no plain tick box in the app could be
+    // changed by a real tap (useScreensaver.spec.ts).
 
     startTimer();
   };
