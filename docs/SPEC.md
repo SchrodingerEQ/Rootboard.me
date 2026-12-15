@@ -787,6 +787,15 @@ capped at 100 % (decision 0011); 100 % paints nothing.
 - Manual "Sleep" buttons (calendar header, chores, dinner) show a
   full-screen black overlay ("press any key or touch to wake"); while
   active, event/auth/update dialogs are suppressed.
+- The idle tracker (`hooks/useScreensaver.ts`) listens on `document` in
+  the capture phase for every tap, click and pointer move. While awake it
+  only restarts its timer and sets **no React state**: a setState there
+  re-rendered the whole shell in the middle of each click, before React's
+  own handler ran, and the render wrote the old `checked` back onto any
+  controlled checkbox, so a real tap never reached `onChange` (v1.8.0 to
+  v1.9.0: the wizard's "This network has a password" tick could not be
+  changed). State changes only when the screensaver starts or wakes
+  (`useScreensaver.spec.ts`).
 - Dead code: `screensaver-overlay.tsx` (bouncing logo + clock) is defined
   but never mounted; only `power-saving-overlay.tsx` is used.
 
