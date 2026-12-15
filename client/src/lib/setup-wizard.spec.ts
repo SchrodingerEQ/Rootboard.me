@@ -11,6 +11,7 @@ import {
   filterTimezones,
   formatTimeIn,
   googleStepState,
+  isNetworkInUse,
   manualSetupLeaveSentence,
   manualSetupOutcome,
   isOpenedFromSettings,
@@ -108,6 +109,28 @@ describe("failure copy", () => {
     expect(isPlausibleWifiPassword("eightchr", true)).toBe(true);
     expect(isPlausibleWifiPassword("a".repeat(64), true)).toBe(true);
     expect(isPlausibleWifiPassword("z".repeat(64), true)).toBe(false);
+  });
+});
+
+describe("Wi-Fi step: which listed network is in use", () => {
+  const home = { ssid: "ExampleHome", inUse: true };
+  const other = { ssid: "Other", inUse: false };
+  const wifi = (name: string) => ({ connected: true, connection: { type: "wifi", name } });
+
+  test("the live status wins over a mark from an older scan", () => {
+    // Scanned while on ExampleHome, then joined Other.
+    expect(isNetworkInUse(home, wifi("Other"))).toBe(false);
+    expect(isNetworkInUse(other, wifi("Other"))).toBe(true);
+  });
+
+  test("nothing is in use once the link has dropped", () => {
+    expect(isNetworkInUse(home, { connected: false, connection: null })).toBe(false);
+  });
+
+  test("on a cable the status says nothing about Wi-Fi, so the scan's mark stands", () => {
+    const wired = { connected: true, connection: { type: "ethernet", name: "Wired connection 1" } };
+    expect(isNetworkInUse(home, wired)).toBe(true);
+    expect(isNetworkInUse(other, wired)).toBe(false);
   });
 });
 
