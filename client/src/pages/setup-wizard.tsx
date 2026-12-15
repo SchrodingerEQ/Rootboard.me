@@ -291,11 +291,12 @@ function NetworkStep({
   const statusSeq = useRef(0);
   const appliedSeq = useRef(0);
 
-  // `recheck` (Retry): the server asks again rather than reuse its last answer.
-  const readStatus = useCallback(async (checkInternet = false, recheck = false) => {
+  // `internet`: also check the internet. `recheck` (Retry) with it: the
+  // server asks again rather than reuse its last answer.
+  const readStatus = useCallback(async (opts: { internet?: boolean; recheck?: boolean } = {}) => {
     const seq = ++statusSeq.current;
     try {
-      const query = checkInternet ? `?internet=1${recheck ? "&recheck=1" : ""}` : "";
+      const query = opts.internet ? `?internet=1${opts.recheck ? "&recheck=1" : ""}` : "";
       const r = await getJson<NetworkStatus>(`/api/system/network/status${query}`);
       if (!r.ok || !r.body) throw new Error(String(r.status));
       if (seq > appliedSeq.current) {
@@ -379,7 +380,7 @@ function NetworkStep({
       setPassword("");
       setJoin({ kind: "joined", internet: "checking" });
       setTarget(null);
-      const s = await readStatus(true);
+      const s = await readStatus({ internet: true });
       setJoin({ kind: "joined", internet: s?.internet === "reachable" ? "reachable" : "unreachable" });
     } catch {
       setJoin({ kind: "failed", sentence: FAILURE_COPY.server });
@@ -390,7 +391,7 @@ function NetworkStep({
 
   const recheckInternet = async () => {
     setJoin({ kind: "joined", internet: "checking" });
-    const s = await readStatus(true, true);
+    const s = await readStatus({ internet: true, recheck: true });
     setJoin({ kind: "joined", internet: s?.internet === "reachable" ? "reachable" : "unreachable" });
   };
 
@@ -477,6 +478,7 @@ function NetworkStep({
               aria-label="Network name"
               maxLength={32}
               autoFocus
+              // md:text-lg too: the shared Input's own md:text-sm otherwise wins on a wide screen.
               className="h-14 text-lg md:text-lg"
               data-testid="setup-hidden-ssid"
             />
@@ -509,7 +511,9 @@ function NetworkStep({
                 checked={showPassword}
                 onChange={(e) => {
                   setShowPassword(e.target.checked);
-                  passwordRef.current?.focus();
+                  // Only if the tick itself took focus: someone typing the
+                  // network name keeps their place there.
+                  if (document.activeElement === e.target) passwordRef.current?.focus();
                 }}
                 data-testid="setup-show-password"
               />
