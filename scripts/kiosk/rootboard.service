@@ -1,0 +1,24 @@
+# DRAFT, not yet run on a Pi (2026-12-15). Written for the first clean-card
+# build to prove; see scripts/kiosk/README.md.
+#
+# Runs the Rootboard app under its supervisor (scripts/start.sh: health
+# check, restart on exit, roll back a failed update).
+#
+# Install (replace <kiosk-user> and <app-folder> first):
+#   sudo install -m 0644 -o root -g root scripts/kiosk/rootboard.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rootboard.service
+[Unit]
+Description=Rootboard kiosk app
+After=network.target
+
+[Service]
+Type=simple
+User=<kiosk-user>
+WorkingDirectory=<app-folder>
+ExecStart=/bin/bash <app-folder>/scripts/start.sh
+Restart=always
+RestartSec=5
+# The app's log goes to the journal: journalctl -u rootboard
+
+[Install]
+WantedBy=multi-user.target
