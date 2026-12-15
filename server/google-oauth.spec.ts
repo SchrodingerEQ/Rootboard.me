@@ -499,6 +499,29 @@ describe("provider precedence", () => {
     expect(calendar.getAuthStatus()).toMatchObject({ mode: "none", authenticated: false });
   });
 
+  test("a key-file path the owner set and got wrong is still logged as an error", async () => {
+    process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE = path.join(tmpDir, "missing.json");
+    const error = vi.spyOn(console, "error");
+    new GoogleCalendarService(newService());
+    await vi.waitFor(() => expect(error.mock.calls.flat().join("\n")).toMatch(/service account/i));
+    error.mockRestore();
+  });
+
+  test("no key file at the default path is logged as a plain fact, not an error, and the status still says where it looked", async () => {
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE;
+    const cwd = process.cwd();
+    process.chdir(tmpDir);
+    const log = vi.spyOn(console, "log");
+    const error = vi.spyOn(console, "error");
+    const calendar = new GoogleCalendarService(newService());
+    await vi.waitFor(() => expect(log.mock.calls.flat().join("\n")).toMatch(/No service-account key file/));
+    expect(error.mock.calls.flat().join("\n")).not.toMatch(/service account/i);
+    expect(calendar.getAuthStatus().error).toMatch(/key file not found/);
+    process.chdir(cwd);
+    log.mockRestore();
+    error.mockRestore();
+  });
+
   test("a key file and no sign-in → service account, unchanged", async () => {
     writeServiceAccountKey();
     const calendar = new GoogleCalendarService(newService());
