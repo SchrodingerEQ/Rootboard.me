@@ -254,6 +254,33 @@ describe("status", () => {
     fetchFn.mockRejectedValueOnce(new TypeError("fetch failed"));
     expect((await svc.status({ checkInternet: true })).internet).toBe("unreachable");
   });
+
+  test("internet recheck (the wizard's Retry) asks again instead of reusing a settled answer", async () => {
+    const { run } = fakeRun({ "nmcli --version": missing, "timedatectl --version": missing });
+    const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+    fetchFn.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const svc = createNetworkService({ run, fetchFn, uptime: () => 1, now: () => 0 });
+    expect((await svc.status({ checkInternet: true })).internet).toBe("unreachable");
+    // The router is back a second later: a plain ask still gets the old answer …
+    expect((await svc.status({ checkInternet: true })).internet).toBe("unreachable");
+    // … and Retry gets a new one.
+    expect((await svc.status({ checkInternet: true, recheck: true })).internet).toBe("reachable");
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  test("internet recheck shares a check that is still in flight", async () => {
+    const { run } = fakeRun({ "nmcli --version": missing, "timedatectl --version": missing });
+    let answer: (r: Response) => void = () => {};
+    const fetchFn = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    const svc = createNetworkService({ run, fetchFn, uptime: () => 1, now: () => 0 });
+    const first = svc.status({ checkInternet: true, recheck: true });
+    const second = svc.status({ checkInternet: true, recheck: true });
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    answer(new Response(null, { status: 204 }));
+    expect((await first).internet).toBe("reachable");
+    expect((await second).internet).toBe("reachable");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Wi-Fi actions", () => {
