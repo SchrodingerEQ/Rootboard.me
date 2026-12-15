@@ -70,9 +70,17 @@ describe("system routes", () => {
 
   test("the internet check runs only when asked", async () => {
     await fetch(base + "/api/system/network/status");
-    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: false });
+    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: false, recheck: false });
     await fetch(base + "/api/system/network/status?internet=1");
-    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: true });
+    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: true, recheck: false });
+  });
+
+  test("only the kiosk itself may ask for a fresh internet check", async () => {
+    await fetch(base + "/api/system/network/status?internet=1&recheck=1");
+    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: true, recheck: true });
+    local = false;
+    await fetch(base + "/api/system/network/status?internet=1&recheck=1");
+    expect(service.status).toHaveBeenLastCalledWith({ checkInternet: true, recheck: false });
   });
 
   test("connect hands SSID and password to the service and never echoes the password", async () => {

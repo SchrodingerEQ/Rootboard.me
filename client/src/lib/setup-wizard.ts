@@ -202,6 +202,32 @@ export function connectFailureSentence(reason: string | undefined): string {
   }
 }
 
+// --- Wi-Fi step -----------------------------------------------------------------
+
+/**
+ * The Wi-Fi password starts hidden, as password fields do, with a "Show
+ * password" tick beside it: on the on-screen keyboard a slip is invisible
+ * otherwise, and each wrong guess costs a whole join attempt. Flip this to
+ * start with the password shown.
+ */
+export const SHOW_WIFI_PASSWORD_BY_DEFAULT = false;
+
+/**
+ * Whether a row of the scan list is the network in use right now. The scan's
+ * own mark is only as fresh as the last scan, and a join (or a failed one,
+ * which drops the old link) happens after it; so the live status decides
+ * whenever it has an answer. With a cable in, the status names the wired
+ * link and says nothing about Wi-Fi, and the scan's mark is all there is.
+ */
+export function isNetworkInUse(
+  network: { ssid: string; inUse: boolean },
+  status: { connected: boolean; connection: { type: string; name: string } | null },
+): boolean {
+  if (!status.connected) return false;
+  if (status.connection?.type === "wifi") return network.ssid === status.connection.name;
+  return network.inUse;
+}
+
 // --- Time zone -----------------------------------------------------------------
 
 /**
