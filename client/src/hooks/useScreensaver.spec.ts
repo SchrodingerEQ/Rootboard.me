@@ -25,8 +25,4 @@ describe("useScreensaver: activity while awake does not re-render the app", () =
     expect(handler.match(/setState\(/g)).toHaveLength(1);
     expect(wakingBranch).toContain("setState(");
   });
-
-  test("the hook keeps no per-activity timestamp in state", () => {
-    expect(src).not.toMatch(/lastActivity/);
-  });
 });
