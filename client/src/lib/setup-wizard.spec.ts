@@ -114,11 +114,17 @@ describe("failure copy", () => {
 describe("time zone", () => {
   const zones = ["America/Chicago", "America/New_York", "Europe/London", "UTC"];
 
-  test("defaults to the browser's zone, then the system's", () => {
-    expect(defaultTimezone(zones, "America/Chicago", "UTC")).toBe("America/Chicago");
+  test("starts on the system's zone, then the browser's", () => {
     expect(defaultTimezone(zones, "Mars/Base", "Europe/London")).toBe("Europe/London");
+    expect(defaultTimezone(zones, "America/Chicago", null)).toBe("America/Chicago");
+    expect(defaultTimezone(zones, "America/Chicago", "Mars/Base")).toBe("America/Chicago");
     expect(defaultTimezone(zones, undefined, null)).toBe("America/Chicago");
     expect(defaultTimezone([], undefined, null)).toBeNull();
+  });
+
+  test("reopened after a change, it starts on the new zone, not the one the browser still reports", () => {
+    // The system was just set to New York; the browser started in London and still says so.
+    expect(defaultTimezone(zones, "Europe/London", "America/New_York")).toBe("America/New_York");
   });
 
   test("search ignores case and treats spaces as _ or /", () => {

@@ -719,7 +719,7 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search, e.g. New York"
             aria-label="Search time zones"
-            className="h-14 text-lg"
+            className="h-14 text-lg md:text-lg"
             data-testid="setup-timezone-search"
           />
           <div className="space-y-2" data-testid="setup-timezone-list">

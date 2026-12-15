@@ -1284,8 +1284,10 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   paired LAN device can also trigger the check with
   `GET /api/system/network/status?internet=1`.
 - **Time zone step:** searchable list (space matches `_` or `/`, 40
-  shown), starting on the browser's reported zone if the system lists it,
-  else the system's current zone; the selected zone and every row show
+  shown), starting on the system's current zone, else the browser's
+  reported zone if the system lists it (`defaultTimezone`; the browser
+  comes second because it keeps the zone it started with, so after a
+  change it would preselect the old one); the selected zone and every row show
   their current time. After "Use this time zone" it shows the local time
   there; if the browser's own zone still differs it adds "The dashboard
   clock follows after the next restart." (Firefox keeps the zone it
