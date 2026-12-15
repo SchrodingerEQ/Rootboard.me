@@ -56,12 +56,12 @@ Appendix A. [Advanced: Google service account](#appendix-a--advanced-google-serv
 2. Insert your microSD card.
 3. In Imager:
    - **Device** → your Pi model.
-   - **Operating System** → *Raspberry Pi OS (64-bit)*. The full version with desktop is required (not Lite) because the kiosk uses Chromium.
+   - **Operating System** → *Raspberry Pi OS (64-bit)*. The full version with desktop is required (not Lite): the kiosk is a browser on the desktop.
    - **Storage** → your microSD card.
 4. Click the gear icon (or **EDIT SETTINGS**) and pre-configure:
    - **Hostname:** `calendar-pi` (or anything memorable).
    - **Username/password:** `pi` / a strong password. (The instructions below assume the username `pi`. If you pick something else, replace `/home/pi` with `/home/yourname` everywhere.)
-   - **Wi-Fi:** SSID + password. *Optional* — Rootboard's first-run wizard ([step 9](#first-boot-the-setup-wizard)) can join Wi-Fi from the touchscreen. You still need a connection for the terminal steps below (apt, npm), so prefill it here or plug in Ethernet.
+   - **Wi-Fi:** SSID + password. *Optional* — Rootboard's first-run wizard ([step 9](#first-boot-the-setup-wizard)) can join Wi-Fi from the touchscreen. You still need a connection for the terminal steps below (apt, npm), so prefill it here or plug in Ethernet. **Building a unit for someone else? Use Ethernet and leave Wi-Fi empty:** a network joined during the build stays saved on the card, password included, and goes with it.
    - **Locale:** your keyboard layout, and optionally your timezone (the wizard asks for the time zone too).
      > **US users:** Raspberry Pi OS defaults to the UK locale (`en_GB`), which makes the browser's date fields display **day-first** (`02/07/2026` for July 2). If your dates look "wrong" in the event form, that's why. Set the locale here in Imager, or fix it later with `sudo raspi-config nonint do_change_locale en_US.UTF-8` and reboot.
    - **Enable SSH** (optional but recommended — makes remote setup much easier).
@@ -200,11 +200,15 @@ node -v   # should print v24.x.x
 npm -v
 ```
 
-Install the kiosk helpers we'll need later:
+If the Pi already had Debian's own `nodejs` and `npm` (Debian 13 ships Node 20), this replaces them: apt upgrades `nodejs` to 24 and removes Debian's `npm` along with about 120 of its helper packages. That is expected; NodeSource's `nodejs` brings its own `npm`. `sudo apt autoremove` afterwards clears what is left over.
+
+Install git, which step 6 uses:
 
 ```bash
-sudo apt-get install -y chromium-browser unclutter xdotool git
+sudo apt-get install -y git
 ```
+
+(Earlier versions of this guide also installed `chromium-browser`, `unclutter` and `xdotool` here. The kiosk runs Firefox, the other two are X11 tools that do nothing on the Pi's Wayland desktop, and on Debian 13 the `chromium-browser` name makes the whole command fail.)
 
 ---
 
@@ -218,10 +222,14 @@ This makes future manual updates trivial.
 
 ```bash
 cd /home/pi
-git clone https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO.git calendar-app
+git clone --branch <release-tag> --depth 1 https://github.com/SchrodingerEQ/Rootboard.me.git calendar-app
 cd calendar-app
 npm install
 ```
+
+`<release-tag>` is the newest release on <https://github.com/SchrodingerEQ/Rootboard.me/releases/latest>, for example `v1.9.0`. Cloning a release, not `main`, gives the Pi the same code the updater would install. (A fork: use your own address, and see step 8.)
+
+`npm install` takes several minutes on a Pi. It ends with a line like "14 vulnerabilities … run `npm audit fix --force`", after some peer-dependency warnings. Both are expected: the findings are tracked in `TASKS.md` and none is on the kiosk's request path. **Do not run `npm audit fix --force`**; it installs breaking versions.
 
 ### Option B — USB drive (no command line)
 
@@ -268,7 +276,9 @@ Once the app is running (step 9), you connect Google on the touchscreen, the way
 5. Put that file on the kiosk as `data/google-oauth-client.json`, either way:
 
    ```bash
-   # From the computer you downloaded it on (placeholders: your file, the kiosk's user and address):
+   # From the computer you downloaded it on (placeholders: your file, the kiosk's user and address).
+   # A new install has no data/ folder until the app first saves something, so make it first:
+   ssh <user>@<kiosk-address> mkdir -p <app-folder>/data
    scp ~/Downloads/client_secret_XXXX.json <user>@<kiosk-address>:<app-folder>/data/google-oauth-client.json
    ssh <user>@<kiosk-address> chmod 600 <app-folder>/data/google-oauth-client.json
    ```
@@ -280,6 +290,8 @@ Once the app is running (step 9), you connect Google on the touchscreen, the way
         --data @client_secret_XXXX.json http://<kiosk-address>:5000/api/google/client
    # → {"configured":true}
    ```
+
+   The same `curl` works on the kiosk itself with no token (`http://localhost:5000/api/google/client`, the app must be running); it creates `data/` and sets the file's mode for you.
 
    No restart is needed. Settings → Calendars then shows "Google sign-in client: configured". Treat the file like a password: don't commit it or post it anywhere.
 
@@ -312,7 +324,7 @@ cp .env.example .env
 nano .env
 ```
 
-Signing in with Google on the kiosk (step 7) needs nothing here. Only with a service account ([Appendix A](#appendix-a--advanced-google-service-account)) do you tell the app where its JSON key is (this is also the default):
+Signing in with Google on the kiosk (step 7) needs nothing here: you can leave the file as copied and skip the editor. Only with a service account ([Appendix A](#appendix-a--advanced-google-service-account)) do you tell the app where its JSON key is (this is also the default):
 
 ```bash
 GOOGLE_SERVICE_ACCOUNT_KEY_FILE=./service-account.json
@@ -325,13 +337,19 @@ GITHUB_REPO_OWNER=your-github-username
 GITHUB_REPO_NAME=your-repo-name
 ```
 
+Or start the kiosk on the beta update channel (see [step 13](#stable-or-beta); the choice in Settings wins once made):
+
+```bash
+UPDATE_CHANNEL=beta
+```
+
 Save with `Ctrl+O`, `Enter`, then `Ctrl+X`.
 
 > **Weather and time zone are not set here.** The first-run wizard asks for both on the touchscreen ([step 9](#first-boot-the-setup-wizard)); later, use **Settings → System**. The older `WEATHER_*` keys in `.env.example` still work as a fallback but are no longer needed on a kiosk.
 
 > **Database:** nothing to set. The app stores its data in SQLite (`calendar.db` in the project folder).
 
-> **`NODE_ENV=production` is required.** Without it, Express defaults to development mode and tries to start the Vite dev server, causing a "Failed to load url /src/main.tsx" error.
+> **`NODE_ENV=production`:** `npm start` and `scripts/start.sh` set it themselves. The line in `.env` only matters if you start `node dist/index.js` by hand; without it Express starts the Vite dev server and fails with "Failed to load url /src/main.tsx".
 
 > **No session secret needed.** Neither the Google sign-in nor a service account uses browser sessions, so `SESSION_SECRET` is irrelevant on a self-hosted Pi.
 
@@ -357,6 +375,8 @@ On the Pi's desktop, open Chromium and go to <http://localhost:5000>:
 3. If the calendars look empty but no error appears: signed in with Google, check Settings → Calendars that they are switched on; with a service account, you probably haven't shared them with its `client_email` yet — revisit [A.6](#a6--share-each-calendar-with-the-service-account).
 
 If everything looks right, stop the server with `Ctrl+C` — we're about to make it auto-start.
+
+> **Building a unit for someone else?** Do not open the browser and do not work through the wizard: finishing it here means the owner never sees it. Check the server from a second terminal instead, `curl -s http://localhost:5000/api/version` (it prints the version), then stop it. Starting the server creates `calendar.db`, `calendar.db-shm` and `calendar.db-wal` in the app folder; delete all three after your last check so the unit ships empty.
 
 ### First boot: the setup wizard
 
@@ -690,8 +710,10 @@ git pull origin main
 npm install
 rm -rf dist
 npm run build
-# kiosk.sh will respawn the app on next boot, or restart now:
-pkill -f "node.*calendar-app" ; bash scripts/start.sh
+# Restart the app. With a systemd unit:
+sudo systemctl restart <your-unit-name>
+# Started by hand or from kiosk.sh: reboot, or stop the supervisor and start it again:
+pkill -f "scripts/start.sh" ; pkill -f "node dist/index.js" ; bash scripts/start.sh
 ```
 
 ---
