@@ -681,9 +681,14 @@ volume (`fs.statfsSync`), Wi-Fi self-heal count, config warnings
   which under-reports on kiosks) OR `maxTouchPoints > 0` OR
   `ontouchstart`, and additionally **latches true on the first real
   touch** — the reliable path on Firefox/Linux.
-- Three layers: qwerty letters, symbols/digits, and 30 curated single
+- Four layers (`LAYER_ROWS`): qwerty letters, symbols/digits, a second
+  symbols page reached with `#+=`, and 30 curated single
   emoji (**no ZWJ sequences** — chosen for kiosk-Firefox font support and
   clean Google Calendar round-trip). One-shot shift (phone-style).
+  Between them the layers type every printable ASCII character
+  (`osk.test.ts` checks all 95, space included): a Wi-Fi password may hold any of them,
+  and the setup wizard's Network step cannot be skipped. Before this the
+  keyboard had no `% * < = > [ \ ] ^ { | } ~` or backtick.
 - Typing bypasses React via the native value setter + a dispatched
   bubbling `input` event. Backspace deletes whole **graphemes**
   (`Intl.Segmenter`) so surrogate pairs / variation selectors are never

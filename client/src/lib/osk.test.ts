@@ -5,7 +5,9 @@
 import assert from "node:assert/strict";
 import {
   EMOJI_ROWS,
+  LAYER_ROWS,
   LETTER_ROWS,
+  MORE_SYMBOL_ROWS,
   SYMBOL_ROWS,
   deleteBackward,
   isEditableTarget,
@@ -150,12 +152,40 @@ check("lastGraphemeLength: empty string is 0, ascii is 1, emoji is 2+", () => {
 
 console.log("keyboard layouts");
 check("every layer's layer-switch keys point at a real layer", () => {
-  for (const rows of [LETTER_ROWS, SYMBOL_ROWS, EMOJI_ROWS]) {
+  for (const rows of Object.values(LAYER_ROWS)) {
     for (const key of rows.flat()) {
       if (key.type === "ctrl" && key.action === "layer") {
-        assert.ok(["letters", "symbols", "emoji"].includes(key.layer));
+        assert.ok(key.layer in LAYER_ROWS);
       }
     }
+  }
+});
+check("every printable ASCII character can be typed (a Wi-Fi password may hold any of them)", () => {
+  const typable = new Set<string>([" "]);
+  for (const key of Object.values(LAYER_ROWS).flat(2)) {
+    if (key.type !== "char") continue;
+    typable.add(key.value);
+    // Shift types the capital of a letter key.
+    if (/^[a-z]$/.test(key.value)) typable.add(key.value.toUpperCase());
+  }
+  const missing: string[] = [];
+  for (let code = 0x20; code <= 0x7e; code++) {
+    const c = String.fromCharCode(code);
+    if (!typable.has(c)) missing.push(c);
+  }
+  assert.deepEqual(missing, []);
+});
+check("the second symbols page is reached from the first and leads back", () => {
+  const there = SYMBOL_ROWS.flat().some((k) => k.type === "ctrl" && k.action === "layer" && k.layer === "more-symbols");
+  const back = MORE_SYMBOL_ROWS.flat().some((k) => k.type === "ctrl" && k.action === "layer" && k.layer === "symbols");
+  const toLetters = MORE_SYMBOL_ROWS.flat().some((k) => k.type === "ctrl" && k.action === "layer" && k.layer === "letters");
+  assert.ok(there && back && toLetters);
+});
+check("every layer keeps backspace and Done within reach", () => {
+  for (const [name, rows] of Object.entries(LAYER_ROWS)) {
+    const actions = rows.flat().map((k) => (k.type === "ctrl" ? k.action : ""));
+    assert.ok(actions.includes("backspace"), `${name} has no backspace`);
+    assert.ok(actions.includes("done"), `${name} has no Done`);
   }
 });
 check("letters layer has a route to the emoji layer and back", () => {

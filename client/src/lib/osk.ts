@@ -112,7 +112,7 @@ export function keyAtTap(
   return rows[row]?.[col] ?? null;
 }
 
-export type OskLayer = "letters" | "symbols" | "emoji";
+export type OskLayer = "letters" | "symbols" | "more-symbols" | "emoji";
 
 // A keyboard key is either a literal character to type, or a named control.
 // Layer-switch keys carry the layer they switch TO.
@@ -145,6 +145,7 @@ export const SYMBOL_ROWS: KeyDef[][] = [
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((c) => ch(c)),
   ["@", "#", "$", "_", "&", "-", "+", "(", ")", "/"].map((c) => ch(c)),
   [
+    { type: "ctrl", label: "#+=", action: "layer", layer: "more-symbols", flex: 1.5 },
     ch(":"),
     ch(";"),
     ch("'"),
@@ -152,6 +153,33 @@ export const SYMBOL_ROWS: KeyDef[][] = [
     ch(","),
     ch("?"),
     ch("!"),
+    { type: "ctrl", label: "⌫", action: "backspace", flex: 1.5 },
+  ],
+  [
+    { type: "ctrl", label: "ABC", action: "layer", layer: "letters", flex: 1.5 },
+    { type: "ctrl", label: "😀", action: "layer", layer: "emoji" },
+    { type: "ctrl", label: "space", action: "space", flex: 5 },
+    ch("."),
+    { type: "ctrl", label: "Done", action: "done", flex: 1.5 },
+  ],
+];
+
+// The second symbols page, reached with "#+=" from the first. A Wi-Fi password
+// may hold any printable ASCII character and the setup wizard's Network step
+// cannot be skipped, so between them the layers must cover all 95, space
+// included (osk.test.ts checks). This page holds the 14 the other layers lack.
+export const MORE_SYMBOL_ROWS: KeyDef[][] = [
+  ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="].map((c) => ch(c)),
+  ["_", "\\", "|", "~", "<", ">", "`", "€", "£", "¥"].map((c) => ch(c)),
+  [
+    { type: "ctrl", label: "123", action: "layer", layer: "symbols", flex: 1.5 },
+    ch("."),
+    ch(","),
+    ch("?"),
+    ch("!"),
+    ch("'"),
+    ch('"'),
+    ch("-"),
     { type: "ctrl", label: "⌫", action: "backspace", flex: 1.5 },
   ],
   [
@@ -178,6 +206,14 @@ export const EMOJI_ROWS: KeyDef[][] = [
     { type: "ctrl", label: "Done", action: "done", flex: 1.5 },
   ],
 ];
+
+/** The keys each layer shows. */
+export const LAYER_ROWS: Record<OskLayer, KeyDef[][]> = {
+  letters: LETTER_ROWS,
+  symbols: SYMBOL_ROWS,
+  "more-symbols": MORE_SYMBOL_ROWS,
+  emoji: EMOJI_ROWS,
+};
 
 // --- DOM mutation helpers (browser-only) ---------------------------------
 
