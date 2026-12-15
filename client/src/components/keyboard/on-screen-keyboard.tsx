@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  EMOJI_ROWS,
-  LETTER_ROWS,
-  SYMBOL_ROWS,
+  LAYER_ROWS,
   backspace,
   insertText,
   isInsideOsk,
@@ -132,7 +130,7 @@ export function OnScreenKeyboard() {
 
   if (!visible || !focused) return null;
 
-  const rows = layer === "letters" ? LETTER_ROWS : layer === "symbols" ? SYMBOL_ROWS : EMOJI_ROWS;
+  const rows = LAYER_ROWS[layer];
 
   const handleKey = (key: KeyDef) => {
     const target = focused;
