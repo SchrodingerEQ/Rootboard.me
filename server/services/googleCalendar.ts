@@ -135,10 +135,16 @@ export class GoogleCalendarService {
       // without this check a missing key silently looks "connected" until
       // the first sync fails.
       if (!existsSync(keyFile)) {
-        throw new Error(
+        // Not a failure by itself: a unit that signs in with Google has no
+        // key file. The status still carries the sentence (the connect
+        // dialog's Advanced tab shows it); the log just does not call it an error.
+        this.calendar = null;
+        this.isInitialized = false;
+        this.initError =
           `Service account key file not found at "${keyFile}". ` +
-          `Place your JSON key at this path or set GOOGLE_SERVICE_ACCOUNT_KEY_FILE in .env.`
-        );
+          `Place your JSON key at this path or set GOOGLE_SERVICE_ACCOUNT_KEY_FILE in .env.`;
+        console.log(`No service-account key file at "${keyFile}" (normal on a unit that signs in with Google)`);
+        return;
       }
 
       const auth = new GoogleAuth({
