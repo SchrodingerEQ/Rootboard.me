@@ -128,17 +128,29 @@ export class GoogleCalendarService {
   }
 
   private async initialize(): Promise<void> {
-    const keyFile = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE || './service-account.json';
+    const DEFAULT_KEY_FILE = './service-account.json';
+    const keyFile = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE || DEFAULT_KEY_FILE;
     try {
       // Pre-flight: surface a clear error before google-auth-library tries to
       // read the file. GoogleAuth defers file IO until first API call, so
       // without this check a missing key silently looks "connected" until
       // the first sync fails.
       if (!existsSync(keyFile)) {
-        throw new Error(
+        // At the default path this is not a failure by itself: a unit that
+        // signs in with Google has no key file. The status still carries the
+        // sentence (the connect dialog's Advanced tab shows it). A path the
+        // owner chose and got wrong stays an error.
+        this.calendar = null;
+        this.isInitialized = false;
+        this.initError =
           `Service account key file not found at "${keyFile}". ` +
-          `Place your JSON key at this path or set GOOGLE_SERVICE_ACCOUNT_KEY_FILE in .env.`
-        );
+          `Place your JSON key at this path or set GOOGLE_SERVICE_ACCOUNT_KEY_FILE in .env.`;
+        if (keyFile === DEFAULT_KEY_FILE) {
+          console.log(`No service-account key file at "${keyFile}" (normal on a unit that signs in with Google)`);
+        } else {
+          console.error('Failed to initialize service account auth:', this.initError);
+        }
+        return;
       }
 
       const auth = new GoogleAuth({
