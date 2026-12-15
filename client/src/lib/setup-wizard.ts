@@ -230,11 +230,16 @@ export function isNetworkInUse(
 
 // --- Time zone -----------------------------------------------------------------
 
-/** The zone the step starts on: the browser's reported zone when the system
- *  knows it (decision 6), else the system's current zone, else the first. */
+/**
+ * The zone the step starts on: the system's current zone, else the browser's
+ * reported zone, else the first. The system comes first because a kiosk's
+ * browser only knows the zone it started with: after a change it goes on
+ * reporting the old one until it restarts, and the step would then open on
+ * the old zone with its main button ready to set it back.
+ */
 export function defaultTimezone(zones: readonly string[], browserZone: string | undefined, systemZone: string | null): string | null {
-  if (browserZone && zones.includes(browserZone)) return browserZone;
   if (systemZone && zones.includes(systemZone)) return systemZone;
+  if (browserZone && zones.includes(browserZone)) return browserZone;
   return zones[0] ?? null;
 }
 
