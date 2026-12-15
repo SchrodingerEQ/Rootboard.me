@@ -719,6 +719,7 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search, e.g. New York"
             aria-label="Search time zones"
+            // md:text-lg too: the shared Input's own md:text-sm otherwise wins on a wide screen.
             className="h-14 text-lg md:text-lg"
             data-testid="setup-timezone-search"
           />
