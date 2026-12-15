@@ -63,11 +63,18 @@ export function registerSystemRoutes(
 
   // ?internet=1 adds the reachability check (one HEAD to Google's API host,
   // reused for a few seconds). Off by default so plain polling makes no
-  // outside call.
+  // outside call. &recheck=1 is the wizard's Retry: it asks again instead of
+  // reusing the last answer, and only the kiosk's own browser may, so a LAN
+  // client cannot use it to multiply the outside calls.
   app.get(SYSTEM_ROUTE_PATHS.networkStatus, async (req, res) => {
     noStore(res);
     try {
-      res.json(await service.status({ checkInternet: req.query.internet === "1" }));
+      res.json(
+        await service.status({
+          checkInternet: req.query.internet === "1",
+          recheck: req.query.recheck === "1" && isLocalRequest(req),
+        }),
+      );
     } catch (error) {
       console.error("[network] status failed:", error instanceof Error ? error.message : "unknown error");
       res.status(500).json({ message: "Couldn't read the network status" });

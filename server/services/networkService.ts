@@ -296,17 +296,29 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
     return parseWifiList(r.stdout).find((n) => n.inUse)?.ssid ?? null;
   }
 
-  let lastInternetCheck: { at: number; result: Promise<"reachable" | "unreachable"> } | null = null;
+  let lastInternetCheck: { at: number; settled: boolean; result: Promise<"reachable" | "unreachable"> } | null = null;
 
-  function checkInternet(): Promise<"reachable" | "unreachable"> {
-    if (lastInternetCheck && now() - lastInternetCheck.at < INTERNET_CHECK_REUSE_MS) return lastInternetCheck.result;
+  /**
+   * @param recheck the wizard's Retry: the owner has just changed something
+   *   (a router plugged back in), so a settled answer is not reused. A check
+   *   still in flight is shared either way, so repeated taps cost one request.
+   */
+  function checkInternet(recheck = false): Promise<"reachable" | "unreachable"> {
+    if (lastInternetCheck) {
+      const fresh = now() - lastInternetCheck.at < INTERNET_CHECK_REUSE_MS;
+      if (!lastInternetCheck.settled || (fresh && !recheck)) return lastInternetCheck.result;
+    }
     // Any HTTP answer at all means the internet is reachable; the status
     // code of Google's bare API root is irrelevant.
     const result = fetchFn(INTERNET_CHECK_URL, { method: "HEAD", signal: AbortSignal.timeout(INTERNET_CHECK_TIMEOUT_MS) }).then(
       () => "reachable" as const,
       () => "unreachable" as const,
     );
-    lastInternetCheck = { at: now(), result };
+    const entry = { at: now(), settled: false, result };
+    void result.then(() => {
+      entry.settled = true;
+    });
+    lastInternetCheck = entry;
     return result;
   }
 
@@ -332,7 +344,7 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
   // slow nmcli (busy with a connect) never piles up parallel reads.
   let lastStatus: { settledAt: number | null; result: ReturnType<typeof readStatus> } | null = null;
 
-  async function status(opts: { checkInternet?: boolean } = {}): Promise<NetworkStatus> {
+  async function status(opts: { checkInternet?: boolean; recheck?: boolean } = {}): Promise<NetworkStatus> {
     if (!lastStatus || (lastStatus.settledAt !== null && now() - lastStatus.settledAt >= STATUS_REUSE_MS)) {
       const entry: { settledAt: number | null; result: ReturnType<typeof readStatus> } = { settledAt: null, result: readStatus() };
       entry.result.finally(() => {
@@ -341,7 +353,7 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
       lastStatus = entry;
     }
     const result: NetworkStatus = { ...(await lastStatus.result), uptimeSeconds: Math.floor(uptime()) };
-    if (opts.checkInternet) result.internet = await checkInternet();
+    if (opts.checkInternet) result.internet = await checkInternet(opts.recheck);
     return result;
   }
 

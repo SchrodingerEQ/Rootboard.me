@@ -110,7 +110,7 @@ even with a token.
 | GET | `/api/system/paired-devices` | `{devices:[{id, name, createdAt}]}` (never a hash), no-store | LAN token |
 | DELETE | `/api/system/paired-devices/:id` | Revoke a device; 204, 404 unknown | LAN token |
 | GET | `/widgets/*` | Static community-widget assets (`express.static`) | realpath containment |
-| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s), no-store (3.11) | LAN token (2.7) |
+| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
 | POST | `/api/system/network/scan` | Rescan → `{networks:[{ssid, signal, secured, inUse}]}`; 502 when the scan is refused, 409 when NetworkManager is absent | **localhost-only** |
 | POST | `/api/system/network/connect` | `{ssid, password?, hidden?}` → `{status:"connected"}` or `{status:"failed", reason}` (`bad-password`, `not-found`, `timeout`, `failed`); 400 for a bad SSID or a password of impossible length | **localhost-only** |
 | POST | `/api/system/network/forget` | `{ssid}` → deletes every saved Wi-Fi profile for that SSID (no UI yet) | **localhost-only** |
@@ -1280,8 +1280,14 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   is running, or the last join's internet check failed. From Settings it
   never auto-passes. Scan list strongest first, one row per SSID, hidden
   networks dropped from the list and offered as "Network not listed? Type
-  its name" (SSID + optional password). Open networks join on tap. After a
-  join the internet check runs once. Failure sentences (one sentence +
+  its name" (SSID + optional password). Open networks join on tap. The
+  password field starts hidden with a **Show password** tick
+  (`SHOW_WIFI_PASSWORD_BY_DEFAULT`); the tick keeps focus on the field so
+  the keyboard stays up. A row's "Connected" mark follows the live status,
+  not the last scan (`isNetworkInUse`), and a failed join re-reads the
+  status at once. After a
+  join the internet check runs once; its Retry asks the server for a new
+  answer (`recheck=1`) instead of the reused one. Failure sentences (one sentence +
   Retry; in the join form the Connect button becomes Retry): "That
   password didn't work.", "Rootboard can't see that network from here.",
   "Connected to Wi-Fi, but the internet isn't reachable yet.", plus

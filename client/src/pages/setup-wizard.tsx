@@ -44,8 +44,10 @@ import {
   filterTimezones,
   formatTimeIn,
   googleStepState,
+  isNetworkInUse,
   isOpenedFromSettings,
   manualSetupLeaveSentence,
+  SHOW_WIFI_PASSWORD_BY_DEFAULT,
   signalBars,
   startingStep,
   stepsFor,
@@ -277,6 +279,8 @@ function NetworkStep({
   const [scan, setScan] = useState<ScanState>({ kind: "idle" });
   const [target, setTarget] = useState<JoinTarget | null>(null);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(SHOW_WIFI_PASSWORD_BY_DEFAULT);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [join, setJoin] = useState<JoinState>({ kind: "idle" });
   const passedRef = useRef(false);
   // A ref, not state: two Enter taps in one tick would both still see the
@@ -287,10 +291,13 @@ function NetworkStep({
   const statusSeq = useRef(0);
   const appliedSeq = useRef(0);
 
-  const readStatus = useCallback(async (checkInternet = false) => {
+  // `internet`: also check the internet. `recheck` (Retry) with it: the
+  // server asks again rather than reuse its last answer.
+  const readStatus = useCallback(async (opts: { internet?: boolean; recheck?: boolean } = {}) => {
     const seq = ++statusSeq.current;
     try {
-      const r = await getJson<NetworkStatus>(`/api/system/network/status${checkInternet ? "?internet=1" : ""}`);
+      const query = opts.internet ? `?internet=1${opts.recheck ? "&recheck=1" : ""}` : "";
+      const r = await getJson<NetworkStatus>(`/api/system/network/status${query}`);
       if (!r.ok || !r.body) throw new Error(String(r.status));
       if (seq > appliedSeq.current) {
         appliedSeq.current = seq;
@@ -365,13 +372,15 @@ function NetworkStep({
       if (r.body?.status !== "connected") {
         const reason = r.body?.status === "failed" ? r.body.reason : undefined;
         setJoin({ kind: "failed", sentence: r.status >= 500 && !reason ? FAILURE_COPY.server : connectFailureSentence(reason) });
+        // A failed attempt can drop the link that was up: show that now, not at the next poll.
+        void readStatus();
         return;
       }
       // The password has done its job; drop it from memory now.
       setPassword("");
       setJoin({ kind: "joined", internet: "checking" });
       setTarget(null);
-      const s = await readStatus(true);
+      const s = await readStatus({ internet: true });
       setJoin({ kind: "joined", internet: s?.internet === "reachable" ? "reachable" : "unreachable" });
     } catch {
       setJoin({ kind: "failed", sentence: FAILURE_COPY.server });
@@ -382,13 +391,14 @@ function NetworkStep({
 
   const recheckInternet = async () => {
     setJoin({ kind: "joined", internet: "checking" });
-    const s = await readStatus(true);
+    const s = await readStatus({ internet: true, recheck: true });
     setJoin({ kind: "joined", internet: s?.internet === "reachable" ? "reachable" : "unreachable" });
   };
 
   const pick = (t: JoinTarget) => {
     setTarget(t);
     setPassword("");
+    setShowPassword(SHOW_WIFI_PASSWORD_BY_DEFAULT);
     setJoin({ kind: "idle" });
     if (!t.secured && !t.hidden) void doJoin(t);
   };
@@ -468,7 +478,8 @@ function NetworkStep({
               aria-label="Network name"
               maxLength={32}
               autoFocus
-              className="h-14 text-lg"
+              // md:text-lg too: the shared Input's own md:text-sm otherwise wins on a wide screen.
+              className="h-14 text-lg md:text-lg"
               data-testid="setup-hidden-ssid"
             />
           ) : (
@@ -476,7 +487,8 @@ function NetworkStep({
           )}
           {target.secured && (
             <Input
-              type="password"
+              ref={passwordRef}
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && canJoin(target) && void doJoin(target)}
@@ -485,9 +497,28 @@ function NetworkStep({
               autoComplete="off"
               autoFocus={!target.hidden}
               maxLength={64}
-              className="h-14 text-lg"
+              className="h-14 text-lg md:text-lg"
               data-testid="setup-password"
             />
+          )}
+          {target.secured && (
+            // Keeps the keyboard up: the tick must not take focus from the
+            // field (mousedown), and gives it back if the browser moved it anyway.
+            <label className="flex items-center gap-3 text-base" onMouseDown={(e) => e.preventDefault()}>
+              <input
+                type="checkbox"
+                className="h-6 w-6"
+                checked={showPassword}
+                onChange={(e) => {
+                  setShowPassword(e.target.checked);
+                  // Only if the tick itself took focus: someone typing the
+                  // network name keeps their place there.
+                  if (document.activeElement === e.target) passwordRef.current?.focus();
+                }}
+                data-testid="setup-show-password"
+              />
+              Show password
+            </label>
           )}
           {target.hidden && (
             <label className="flex items-center gap-3 text-base">
@@ -543,7 +574,7 @@ function NetworkStep({
                 >
                   <SignalIcon signal={n.signal} />
                   <span className="flex-1 truncate">{n.ssid}</span>
-                  {n.inUse && <span className="text-sm text-rb-success">Connected</span>}
+                  {isNetworkInUse(n, s) && <span className="text-sm text-rb-success">Connected</span>}
                   {n.secured && <Lock className="h-4 w-4 text-rb-muted" aria-label="Password required" />}
                 </button>
               ))}
