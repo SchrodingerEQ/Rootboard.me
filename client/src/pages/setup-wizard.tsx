@@ -760,8 +760,19 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
             className="h-14 text-lg md:text-lg"
             data-testid="setup-timezone-search"
           />
+          {/* Above the rows, so the other zones are one tap away however long the list is. */}
+          <button
+            type="button"
+            onClick={() => setShowAll(!showAll)}
+            className="w-full h-12 px-4 rounded-md border border-dashed border-rb-border-strong text-left text-base text-rb-muted hover:bg-rb-chip-hover"
+            data-testid="setup-timezone-show-all"
+          >
+            {showAll ? "Show only the US, Canada, Mexico and Europe" : "Somewhere else? Show every time zone"}
+          </button>
           <div className="space-y-2" data-testid="setup-timezone-list">
-            {matches.map((z) => (
+            {matches.map((z) => {
+              const everydayName = everydayTimezoneName(z);
+              return (
               <button
                 key={z}
                 type="button"
@@ -772,20 +783,13 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
               >
                 <span className="flex-1 truncate">
                   {z.replace(/_/g, " ")}
-                  {everydayTimezoneName(z) && <span className="text-rb-muted"> · {everydayTimezoneName(z)}</span>}
+                  {everydayName && <span className="text-rb-muted"> · {everydayName}</span>}
                 </span>
                 <span className="text-rb-muted">{formatTimeIn(z, now)}</span>
               </button>
-            ))}
+              );
+            })}
             {matches.length === 0 && <p className="text-base text-rb-muted">No time zone matches that.</p>}
-            <button
-              type="button"
-              onClick={() => setShowAll(!showAll)}
-              className="w-full h-12 px-4 rounded-md border border-dashed border-rb-border-strong text-left text-base text-rb-muted hover:bg-rb-chip-hover"
-              data-testid="setup-timezone-show-all"
-            >
-              {showAll ? "Show only North America and Europe" : "Somewhere else? Show every time zone"}
-            </button>
           </div>
         </>
       )}

@@ -1304,15 +1304,22 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   paired LAN device can also trigger the check with
   `GET /api/system/network/status?internet=1`.
 - **Time zone step:** searchable list (space matches `_` or `/`, 40
-  shown) of the zones in North America and Europe (`isNearbyTimezone`:
-  the US, Canada, Mexico and Puerto Rico from the tz database's country
-  table, everything under `Europe/`, and five Atlantic places that belong
-  to European countries; founder 2026-12-16). "Somewhere else? Show every
-  time zone" lists all the system has, and the selected and current zones
-  are always listed wherever they are (`offeredTimezones`). The search
-  also matches what people call their zone ("pacific" finds
-  America/Los_Angeles, "eastern" America/New_York; `everydayTimezoneName`,
-  about forty zones), and a row shows that name beside the city. Starting on the system's current zone, else the browser's
+  shown) of the zones in North America and Europe
+  (`isNorthAmericaOrEuropeTimezone`: the US, Canada, Mexico and Puerto
+  Rico from the tz database's country table, everything under `Europe/`,
+  and five Atlantic places that belong to European countries; founder
+  2026-12-15). "Somewhere else? Show every time zone", above the rows,
+  lists all the system has. Order (`offeredTimezones`): the selected and
+  current zones first, wherever in the world they are, then the zones
+  with an everyday name, then the rest, so the rows shown before any
+  search hold the unit's own zone and the common picks. The search
+  also matches what people call their zone or its place ("pacific" finds
+  America/Los_Angeles, "eastern" America/New_York, "alberta"
+  America/Edmonton; `EVERYDAY_TIMEZONE_NAMES`, about forty zones), and a
+  row shows that name beside the city. A time name (Eastern, Central,
+  Pacific) is given only to a zone that keeps that clock all year, which
+  a test checks against the runtime's tz data; Canada and Mexico are
+  named by place. The step starts on the system's current zone, else the browser's
   reported zone if the system lists it (`defaultTimezone`; the browser
   comes second because it keeps the zone it started with, so after a
   change it would preselect the old one); the selected zone and every row show

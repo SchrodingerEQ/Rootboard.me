@@ -244,9 +244,10 @@ export function defaultTimezone(zones: readonly string[], browserZone: string | 
 }
 
 /**
- * The United States, Canada, Mexico and Puerto Rico, as the tz database's own
- * country table (zone1970.tab) lists them. Names the system does not have are
- * simply never offered.
+ * The United States, Canada, Mexico and Puerto Rico, from the tz database's
+ * own country table (zone1970.tab), less America/Panama, which that table
+ * lists for one Canadian town. Names the system does not have are simply
+ * never offered.
  */
 const NORTH_AMERICA_TIMEZONES: ReadonlySet<string> = new Set([
   "America/Adak", "America/Anchorage", "America/Bahia_Banderas", "America/Boise", "America/Cambridge_Bay",
@@ -271,35 +272,41 @@ const EUROPE_TIMEZONES_ELSEWHERE: ReadonlySet<string> = new Set([
   "Atlantic/Azores", "Atlantic/Canary", "Atlantic/Faroe", "Atlantic/Madeira", "Atlantic/Reykjavik",
 ]);
 
-/** North America or Europe: the zones the step lists before "show every time zone". */
-export function isNearbyTimezone(zone: string): boolean {
+/** The US, Canada, Mexico or Europe: the zones the step lists before "show every time zone". */
+export function isNorthAmericaOrEuropeTimezone(zone: string): boolean {
   return zone.startsWith("Europe/") || NORTH_AMERICA_TIMEZONES.has(zone) || EUROPE_TIMEZONES_ELSEWHERE.has(zone);
 }
 
 /**
- * The zones the step lists. By default only North America and Europe
- * (founder 2026-12-16): the system knows about 500 zones, and a search for a
- * common word used to drown the right answer in places nobody meant. Every
- * other zone is one tap away (`showAll`), so no owner loses the ability to
- * set theirs. `keep` (the selected zone, the system's current one) always
- * stays listed, wherever it is.
+ * The zones the step lists, in the order it lists them. By default only
+ * North America (the US, Canada, Mexico) and Europe (founder 2026-12-15):
+ * the system knows about 500 zones, and a search for a common word used to
+ * drown the right answer in places nobody meant. Every other zone is one tap
+ * away (`showAll`), so no owner loses the ability to set theirs.
+ *
+ * The step shows only the first rows of this list until a search narrows it,
+ * so the order matters: `keep` (the selected zone, the system's current one)
+ * comes first and is listed wherever in the world it is, then the zones with
+ * an everyday name (the ones most people want), then the rest.
  */
 export function offeredTimezones(
   zones: readonly string[],
   showAll: boolean,
   keep: readonly (string | null | undefined)[] = [],
 ): string[] {
-  if (showAll) return [...zones];
-  return zones.filter((z) => isNearbyTimezone(z) || keep.includes(z));
+  const listed = showAll ? [...zones] : zones.filter((z) => isNorthAmericaOrEuropeTimezone(z) || keep.includes(z));
+  const rank = (z: string) => (keep.includes(z) ? 0 : everydayTimezoneName(z) ? 1 : 2);
+  // Array.prototype.sort is stable: zones of equal rank keep the system's order.
+  return listed.sort((a, b) => rank(a) - rank(b));
 }
 
 /**
- * What people call their time zone, for the zones where that differs from the
- * tz database's city name. An owner thinks "Pacific time"; the database files
+ * What people call their time zone or the place it covers, for the zones
+ * where that differs from the tz database's city name. An owner thinks "Pacific time"; the database files
  * it under America/Los_Angeles and keeps "Pacific/" for islands. Shown beside
  * the zone and matched by the search.
  */
-const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
+export const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
   "America/New_York": "Eastern Time",
   "America/Detroit": "Eastern Time",
   "America/Chicago": "Central Time",
@@ -310,15 +317,18 @@ const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
   "America/Anchorage": "Alaska Time",
   "Pacific/Honolulu": "Hawaii Time",
   "America/Puerto_Rico": "Atlantic Time, Puerto Rico",
-  "America/Toronto": "Eastern Time, Canada",
-  "America/Winnipeg": "Central Time, Canada",
-  "America/Regina": "Central Time, Saskatchewan (no daylight saving)",
-  "America/Edmonton": "Mountain Time, Canada",
-  "America/Vancouver": "Pacific Time, Canada",
-  "America/Halifax": "Atlantic Time, Canada",
-  "America/St_Johns": "Newfoundland Time",
-  "America/Mexico_City": "Central Time, Mexico",
-  "America/Tijuana": "Pacific Time, Mexico",
+  // Canada and Mexico by place, not by a time name: several of these have
+  // changed their daylight-saving rules, and "Pacific Time" beside a zone
+  // that no longer keeps Los Angeles's clock would mislead.
+  "America/Toronto": "Ontario, Quebec",
+  "America/Winnipeg": "Manitoba",
+  "America/Regina": "Saskatchewan",
+  "America/Edmonton": "Alberta",
+  "America/Vancouver": "British Columbia",
+  "America/Halifax": "Nova Scotia, Atlantic Canada",
+  "America/St_Johns": "Newfoundland",
+  "America/Mexico_City": "Central Mexico",
+  "America/Tijuana": "Baja California",
   "Europe/London": "UK time (GMT/BST)",
   "Europe/Dublin": "Ireland",
   "Europe/Lisbon": "Portugal, Western European Time",
