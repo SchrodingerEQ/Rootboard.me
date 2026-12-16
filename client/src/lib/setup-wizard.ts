@@ -352,6 +352,61 @@ export const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
   "Europe/Istanbul": "Turkey",
 };
 
+/**
+ * The abbreviations people type for their zone ("PST", "ET", "CET"). Search
+ * only, never shown. Each is what the runtime's own tz data calls that zone
+ * in winter, in summer, or year-round, and a test holds the table to that
+ * (setup-wizard.spec.ts), so a zone whose rules change cannot keep a stale
+ * abbreviation unnoticed.
+ */
+export const TIMEZONE_ABBREVIATIONS: Readonly<Record<string, string>> = {
+  "America/New_York": "ET EST EDT",
+  "America/Detroit": "ET EST EDT",
+  "America/Toronto": "ET EST EDT",
+  "America/Chicago": "CT CST CDT",
+  "America/Winnipeg": "CT CDT",
+  "America/Regina": "CST",
+  "America/Mexico_City": "CST",
+  "America/Denver": "MT MST MDT",
+  "America/Boise": "MT MST MDT",
+  "America/Edmonton": "MT MDT",
+  "America/Phoenix": "MST",
+  "America/Los_Angeles": "PT PST PDT",
+  "America/Tijuana": "PT PST PDT",
+  "America/Vancouver": "PT PDT",
+  "America/Anchorage": "AKT AKST AKDT",
+  "Pacific/Honolulu": "HST",
+  "America/Halifax": "AT AST ADT",
+  "America/Puerto_Rico": "AST",
+  "America/St_Johns": "NT NST NDT",
+  "Europe/London": "GMT BST",
+  "Europe/Dublin": "GMT",
+  "Europe/Lisbon": "WET WEST",
+  "Europe/Paris": "CET CEST",
+  "Europe/Berlin": "CET CEST",
+  "Europe/Madrid": "CET CEST",
+  "Europe/Rome": "CET CEST",
+  "Europe/Amsterdam": "CET CEST",
+  "Europe/Brussels": "CET CEST",
+  "Europe/Zurich": "CET CEST",
+  "Europe/Vienna": "CET CEST",
+  "Europe/Stockholm": "CET CEST",
+  "Europe/Oslo": "CET CEST",
+  "Europe/Copenhagen": "CET CEST",
+  "Europe/Warsaw": "CET CEST",
+  "Europe/Prague": "CET CEST",
+  "Europe/Athens": "EET EEST",
+  "Europe/Helsinki": "EET EEST",
+  "Europe/Bucharest": "EET EEST",
+  "Europe/Kyiv": "EET EEST",
+};
+
+/** The zone's abbreviations, lower-cased, for the search. */
+function timezoneAbbreviations(zone: string): string[] {
+  const listed = TIMEZONE_ABBREVIATIONS[zone];
+  return listed ? listed.toLowerCase().split(" ") : [];
+}
+
 /** "Pacific Time" for America/Los_Angeles; null where the city name is all there is. */
 export function everydayTimezoneName(zone: string): string | null {
   return EVERYDAY_TIMEZONE_NAMES[zone] ?? null;
@@ -360,20 +415,23 @@ export function everydayTimezoneName(zone: string): string | null {
 /**
  * Case-insensitive search over zone names and their everyday names, where a
  * space matches `_` or `/` ("new york" → America/New_York, "pacific" →
- * America/Los_Angeles). Capped so the list stays short on a touchscreen.
+ * America/Los_Angeles), and over abbreviations, which must match whole
+ * ("pst" → America/Los_Angeles). Zones found by abbreviation come first:
+ * "est" is also inside "Bucharest", and the owner who types it means Eastern.
+ * Capped so the list stays short on a touchscreen.
  */
 export function filterTimezones(zones: readonly string[], query: string, limit = 40): string[] {
   const terms = query.toLowerCase().split(/[\s_/]+/).filter(Boolean);
   if (terms.length === 0) return zones.slice(0, limit);
-  const out: string[] = [];
+  const byAbbreviation: string[] = [];
+  const byName: string[] = [];
   for (const zone of zones) {
     const name = `${zone} ${everydayTimezoneName(zone) ?? ""}`.toLowerCase();
-    if (terms.every((t) => name.includes(t))) {
-      out.push(zone);
-      if (out.length >= limit) break;
-    }
+    const abbreviations = timezoneAbbreviations(zone);
+    if (!terms.every((t) => abbreviations.includes(t) || name.includes(t))) continue;
+    (terms.some((t) => abbreviations.includes(t)) ? byAbbreviation : byName).push(zone);
   }
-  return out;
+  return [...byAbbreviation, ...byName].slice(0, limit);
 }
 
 /** "3:42 PM" in that zone — so a wrong zone is obvious at a glance. */

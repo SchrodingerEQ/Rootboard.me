@@ -1319,7 +1319,12 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   row shows that name beside the city. A time name (Eastern, Central,
   Pacific) is given only to a zone that keeps that clock all year, which
   a test checks against the runtime's tz data; Canada and Mexico are
-  named by place. The step starts on the system's current zone, else the browser's
+  named by place. Common abbreviations are searchable too
+  (`TIMEZONE_ABBREVIATIONS`: PST, PDT, PT, EST, CST, MST, AKST, HST, GMT,
+  BST, CET, EET and their like, founder 2026-12-15). An abbreviation
+  must match whole, and zones found by one are listed first, so "est"
+  gives Eastern ahead of Bucharest; a test holds every listed
+  abbreviation to what the runtime's tz data calls that zone. The step starts on the system's current zone, else the browser's
   reported zone if the system lists it (`defaultTimezone`; the browser
   comes second because it keeps the zone it started with, so after a
   change it would preselect the old one); the selected zone and every row show
