@@ -393,7 +393,7 @@ The first time the app starts on a unit (no `setup` record in `data/config/dashb
 
 1. **Welcome.**
 2. **Network** — lists nearby Wi-Fi networks (strongest first); tap one, type the password, **Connect**. A hidden network has a "Network not listed? Type its name" option. With Ethernet plugged in, or a saved network that comes up on its own, the step confirms in one line and moves on. Network cannot be skipped.
-3. **Time zone** — a searchable list, starting on the zone the unit is set to now, with the current time shown so a wrong zone is obvious.
+3. **Time zone** — a searchable list of North American and European zones (every other zone is one tap away, under "Somewhere else?"), starting on the zone the unit is set to now, with the current time shown so a wrong zone is obvious.
 4. **Google Calendar** — tap **Connect Google** to sign in on the kiosk ([step 7](#7-connect-your-google-account-on-the-kiosk)). Google's page sends you back to this step, now showing the account, and **Continue** moves on. If Google is already connected (a sign-in or a service-account key file), the step says so. Self-hosting with a service account instead? **Set up manually (self-hosting)** first warns that this takes significant setup on a computer; **Continue with manual setup** leaves the wizard and shows the key-file steps ([Appendix A](#appendix-a--advanced-google-service-account)). The wizard opens again at the next start, so once the key file is in place, tap through it to **Done**. Or **Skip this step**.
 5. **Weather** — the same postal-code lookup as **Settings → System → Weather**.
 6. **Done** — the dashboard appears.
