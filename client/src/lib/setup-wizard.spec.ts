@@ -8,10 +8,14 @@ import {
   canSkip,
   connectFailureSentence,
   defaultTimezone,
+  EVERYDAY_TIMEZONE_NAMES,
+  everydayTimezoneName,
   filterTimezones,
   formatTimeIn,
   googleStepState,
   isNetworkInUse,
+  isNorthAmericaOrEuropeTimezone,
+  offeredTimezones,
   manualSetupLeaveSentence,
   manualSetupOutcome,
   isOpenedFromSettings,
@@ -148,6 +152,77 @@ describe("time zone", () => {
   test("reopened after a change, it starts on the new zone, not the one the browser still reports", () => {
     // The system was just set to New York; the browser started in London and still says so.
     expect(defaultTimezone(zones, "Europe/London", "America/New_York")).toBe("America/New_York");
+  });
+
+  test("by default only North America and Europe are offered", () => {
+    const all = ["Africa/Cairo", "America/Los_Angeles", "America/Sao_Paulo", "Asia/Tokyo", "Atlantic/Reykjavik", "Europe/Paris", "Pacific/Honolulu", "Pacific/Pitcairn", "UTC"];
+    expect(offeredTimezones(all, false).sort()).toEqual(["America/Los_Angeles", "Atlantic/Reykjavik", "Europe/Paris", "Pacific/Honolulu"]);
+  });
+
+  test("the zone the unit is on stays listed even when it is somewhere else", () => {
+    const all = ["America/Chicago", "Asia/Tokyo", "Europe/London"];
+    expect(offeredTimezones(all, false, ["Asia/Tokyo", null]).sort()).toEqual(["America/Chicago", "Asia/Tokyo", "Europe/London"]);
+  });
+
+  test("with no search typed, the unit's own zone is in the rows shown, then the zones most people want", () => {
+    // 60 obscure zones sort ahead of everything; the step shows the first 40 rows.
+    const obscure = Array.from({ length: 60 }, (_, i) => `Europe/Aaa${String(i).padStart(2, "0")}`);
+    const all = [...obscure, "America/Chicago", "Asia/Tokyo", "Europe/London"];
+    const shown = filterTimezones(offeredTimezones(all, false, ["Asia/Tokyo"]), "");
+    expect(shown[0]).toBe("Asia/Tokyo");
+    expect(shown.slice(1, 3)).toEqual(["America/Chicago", "Europe/London"]);
+    expect(shown).toHaveLength(40);
+  });
+
+  test("every zone is still reachable with show-all", () => {
+    const all = ["Africa/Cairo", "America/Chicago", "Asia/Tokyo"];
+    expect(offeredTimezones(all, true).sort()).toEqual(all);
+  });
+
+  test("the four mainland US zones, Alaska, Hawaii, Canada and Mexico count as nearby; South America does not", () => {
+    for (const z of ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Mexico_City"]) {
+      expect(isNorthAmericaOrEuropeTimezone(z), z).toBe(true);
+    }
+    for (const z of ["America/Sao_Paulo", "America/Argentina/Buenos_Aires", "Pacific/Pitcairn", "Asia/Kolkata", "UTC"]) {
+      expect(isNorthAmericaOrEuropeTimezone(z), z).toBe(false);
+    }
+  });
+
+  test("a time name is only given to a zone that keeps that clock all year round", () => {
+    // Offsets in minutes, January and July, read from the runtime's own tz data.
+    const offset = (zone: string, month: number) => {
+      const at = new Date(Date.UTC(2027, month, 15, 12));
+      const local = new Date(at.toLocaleString("en-US", { timeZone: zone }));
+      const utc = new Date(at.toLocaleString("en-US", { timeZone: "UTC" }));
+      return (local.getTime() - utc.getTime()) / 60_000;
+    };
+    const sameClock = (a: string, b: string) => offset(a, 0) === offset(b, 0) && offset(a, 6) === offset(b, 6);
+    // Mountain is left out on purpose: Arizona is Mountain Time without daylight saving, and its label says so.
+    const reference: Record<string, string> = { Eastern: "America/New_York", Central: "America/Chicago", Pacific: "America/Los_Angeles" };
+    for (const [zone, name] of Object.entries(EVERYDAY_TIMEZONE_NAMES)) {
+      const word = Object.keys(reference).find((w) => name.startsWith(`${w} Time`));
+      if (word) expect(sameClock(zone, reference[word]), `${zone} is labelled ${name}`).toBe(true);
+    }
+  });
+
+  test("search finds a zone by what people call it", () => {
+    const nearby = ["America/Chicago", "America/Denver", "America/Los_Angeles", "America/New_York", "Europe/London", "Pacific/Honolulu"];
+    expect(filterTimezones(nearby, "pacific")).toEqual(["America/Los_Angeles", "Pacific/Honolulu"]);
+    expect(filterTimezones(nearby, "eastern")).toEqual(["America/New_York"]);
+    expect(filterTimezones(nearby, "central time")).toEqual(["America/Chicago"]);
+    expect(filterTimezones(nearby, "mountain")).toEqual(["America/Denver"]);
+    expect(filterTimezones(nearby, "hawaii")).toEqual(["Pacific/Honolulu"]);
+    expect(filterTimezones(nearby, "uk")).toEqual(["Europe/London"]);
+  });
+
+  test("everyday names exist only for nearby zones the runtime knows", () => {
+    expect(everydayTimezoneName("America/Los_Angeles")).toBe("Pacific Time");
+    expect(everydayTimezoneName("Asia/Tokyo")).toBeNull();
+    expect(Object.keys(EVERYDAY_TIMEZONE_NAMES).length).toBeGreaterThan(30);
+    for (const zone of Object.keys(EVERYDAY_TIMEZONE_NAMES)) {
+      expect(isNorthAmericaOrEuropeTimezone(zone), zone).toBe(true);
+      expect(() => new Intl.DateTimeFormat("en-US", { timeZone: zone })).not.toThrow();
+    }
   });
 
   test("search ignores case and treats spaces as _ or /", () => {

@@ -40,6 +40,7 @@ import {
   canSkip,
   connectFailureSentence,
   defaultTimezone,
+  everydayTimezoneName,
   FAILURE_COPY,
   filterTimezones,
   formatTimeIn,
@@ -47,6 +48,7 @@ import {
   isNetworkInUse,
   isOpenedFromSettings,
   manualSetupLeaveSentence,
+  offeredTimezones,
   SHOW_WIFI_PASSWORD_BY_DEFAULT,
   signalBars,
   startingStep,
@@ -646,6 +648,7 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
   const [loadFailed, setLoadFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [save, setSave] = useState<TzSave>({ kind: "idle" });
   const now = useNow();
 
@@ -668,7 +671,10 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
     void load();
   }, [load]);
 
-  const matches = useMemo(() => filterTimezones(info?.managed ? info.zones : [], query), [info, query]);
+  const matches = useMemo(() => {
+    if (!info?.managed) return [];
+    return filterTimezones(offeredTimezones(info.zones, showAll, [selected, info.current]), query);
+  }, [info, query, showAll, selected]);
 
   const confirm = async () => {
     if (!selected) return;
@@ -748,14 +754,25 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search, e.g. New York"
+            placeholder="Search, e.g. New York or Pacific"
             aria-label="Search time zones"
             // md:text-lg too: the shared Input's own md:text-sm otherwise wins on a wide screen.
             className="h-14 text-lg md:text-lg"
             data-testid="setup-timezone-search"
           />
+          {/* Above the rows, so the other zones are one tap away however long the list is. */}
+          <button
+            type="button"
+            onClick={() => setShowAll(!showAll)}
+            className="w-full h-12 px-4 rounded-md border border-dashed border-rb-border-strong text-left text-base text-rb-muted hover:bg-rb-chip-hover"
+            data-testid="setup-timezone-show-all"
+          >
+            {showAll ? "Show only the US, Canada, Mexico and Europe" : "Somewhere else? Show every time zone"}
+          </button>
           <div className="space-y-2" data-testid="setup-timezone-list">
-            {matches.map((z) => (
+            {matches.map((z) => {
+              const everydayName = everydayTimezoneName(z);
+              return (
               <button
                 key={z}
                 type="button"
@@ -764,10 +781,14 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
                   z === selected ? "border-rb-accent bg-rb-accent-wash" : "border-rb-grid-line bg-rb-surface hover:bg-rb-chip-hover"
                 }`}
               >
-                <span className="flex-1 truncate">{z.replace(/_/g, " ")}</span>
+                <span className="flex-1 truncate">
+                  {z.replace(/_/g, " ")}
+                  {everydayName && <span className="text-rb-muted"> · {everydayName}</span>}
+                </span>
                 <span className="text-rb-muted">{formatTimeIn(z, now)}</span>
               </button>
-            ))}
+              );
+            })}
             {matches.length === 0 && <p className="text-base text-rb-muted">No time zone matches that.</p>}
           </div>
         </>
