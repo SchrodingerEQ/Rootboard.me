@@ -8,6 +8,7 @@ import {
   canSkip,
   connectFailureSentence,
   defaultTimezone,
+  everydayTimezoneName,
   filterTimezones,
   formatTimeIn,
   googleStepState,
@@ -173,6 +174,26 @@ describe("time zone", () => {
     }
     for (const z of ["America/Sao_Paulo", "America/Argentina/Buenos_Aires", "Pacific/Pitcairn", "Asia/Kolkata", "UTC"]) {
       expect(isNearbyTimezone(z), z).toBe(false);
+    }
+  });
+
+  test("search finds a zone by what people call it", () => {
+    const nearby = ["America/Chicago", "America/Denver", "America/Los_Angeles", "America/New_York", "Europe/London", "Pacific/Honolulu"];
+    expect(filterTimezones(nearby, "pacific")).toEqual(["America/Los_Angeles", "Pacific/Honolulu"]);
+    expect(filterTimezones(nearby, "eastern")).toEqual(["America/New_York"]);
+    expect(filterTimezones(nearby, "central time")).toEqual(["America/Chicago"]);
+    expect(filterTimezones(nearby, "mountain")).toEqual(["America/Denver"]);
+    expect(filterTimezones(nearby, "hawaii")).toEqual(["Pacific/Honolulu"]);
+    expect(filterTimezones(nearby, "uk")).toEqual(["Europe/London"]);
+  });
+
+  test("everyday names exist only for nearby zones the runtime knows", () => {
+    expect(everydayTimezoneName("America/Los_Angeles")).toBe("Pacific Time");
+    expect(everydayTimezoneName("Asia/Tokyo")).toBeNull();
+    for (const zone of ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Vancouver", "America/Mexico_City", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Kyiv"]) {
+      expect(everydayTimezoneName(zone), zone).not.toBeNull();
+      expect(isNearbyTimezone(zone), zone).toBe(true);
+      expect(() => new Intl.DateTimeFormat("en-US", { timeZone: zone })).not.toThrow();
     }
   });
 

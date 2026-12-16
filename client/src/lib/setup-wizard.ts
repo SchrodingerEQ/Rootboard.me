@@ -294,16 +294,70 @@ export function offeredTimezones(
 }
 
 /**
- * Case-insensitive search over zone names, where a space matches `_` or `/`
- * ("new york" → America/New_York). Capped so the list stays short on a
- * touchscreen.
+ * What people call their time zone, for the zones where that differs from the
+ * tz database's city name. An owner thinks "Pacific time"; the database files
+ * it under America/Los_Angeles and keeps "Pacific/" for islands. Shown beside
+ * the zone and matched by the search.
+ */
+const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
+  "America/New_York": "Eastern Time",
+  "America/Detroit": "Eastern Time",
+  "America/Chicago": "Central Time",
+  "America/Denver": "Mountain Time",
+  "America/Boise": "Mountain Time",
+  "America/Phoenix": "Mountain Time, Arizona (no daylight saving)",
+  "America/Los_Angeles": "Pacific Time",
+  "America/Anchorage": "Alaska Time",
+  "Pacific/Honolulu": "Hawaii Time",
+  "America/Puerto_Rico": "Atlantic Time, Puerto Rico",
+  "America/Toronto": "Eastern Time, Canada",
+  "America/Winnipeg": "Central Time, Canada",
+  "America/Regina": "Central Time, Saskatchewan (no daylight saving)",
+  "America/Edmonton": "Mountain Time, Canada",
+  "America/Vancouver": "Pacific Time, Canada",
+  "America/Halifax": "Atlantic Time, Canada",
+  "America/St_Johns": "Newfoundland Time",
+  "America/Mexico_City": "Central Time, Mexico",
+  "America/Tijuana": "Pacific Time, Mexico",
+  "Europe/London": "UK time (GMT/BST)",
+  "Europe/Dublin": "Ireland",
+  "Europe/Lisbon": "Portugal, Western European Time",
+  "Europe/Paris": "France, Central European Time",
+  "Europe/Berlin": "Germany, Central European Time",
+  "Europe/Madrid": "Spain, Central European Time",
+  "Europe/Rome": "Italy, Central European Time",
+  "Europe/Amsterdam": "Netherlands, Central European Time",
+  "Europe/Brussels": "Belgium, Central European Time",
+  "Europe/Zurich": "Switzerland, Central European Time",
+  "Europe/Vienna": "Austria, Central European Time",
+  "Europe/Stockholm": "Sweden, Central European Time",
+  "Europe/Oslo": "Norway, Central European Time",
+  "Europe/Copenhagen": "Denmark, Central European Time",
+  "Europe/Warsaw": "Poland, Central European Time",
+  "Europe/Prague": "Czechia, Central European Time",
+  "Europe/Athens": "Greece, Eastern European Time",
+  "Europe/Helsinki": "Finland, Eastern European Time",
+  "Europe/Bucharest": "Romania, Eastern European Time",
+  "Europe/Kyiv": "Ukraine, Eastern European Time",
+  "Europe/Istanbul": "Turkey",
+};
+
+/** "Pacific Time" for America/Los_Angeles; null where the city name is all there is. */
+export function everydayTimezoneName(zone: string): string | null {
+  return EVERYDAY_TIMEZONE_NAMES[zone] ?? null;
+}
+
+/**
+ * Case-insensitive search over zone names and their everyday names, where a
+ * space matches `_` or `/` ("new york" → America/New_York, "pacific" →
+ * America/Los_Angeles). Capped so the list stays short on a touchscreen.
  */
 export function filterTimezones(zones: readonly string[], query: string, limit = 40): string[] {
   const terms = query.toLowerCase().split(/[\s_/]+/).filter(Boolean);
   if (terms.length === 0) return zones.slice(0, limit);
   const out: string[] = [];
   for (const zone of zones) {
-    const name = zone.toLowerCase();
+    const name = `${zone} ${everydayTimezoneName(zone) ?? ""}`.toLowerCase();
     if (terms.every((t) => name.includes(t))) {
       out.push(zone);
       if (out.length >= limit) break;

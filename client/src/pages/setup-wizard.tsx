@@ -40,6 +40,7 @@ import {
   canSkip,
   connectFailureSentence,
   defaultTimezone,
+  everydayTimezoneName,
   FAILURE_COPY,
   filterTimezones,
   formatTimeIn,
@@ -753,7 +754,7 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search, e.g. New York"
+            placeholder="Search, e.g. New York or Pacific"
             aria-label="Search time zones"
             // md:text-lg too: the shared Input's own md:text-sm otherwise wins on a wide screen.
             className="h-14 text-lg md:text-lg"
@@ -769,7 +770,10 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
                   z === selected ? "border-rb-accent bg-rb-accent-wash" : "border-rb-grid-line bg-rb-surface hover:bg-rb-chip-hover"
                 }`}
               >
-                <span className="flex-1 truncate">{z.replace(/_/g, " ")}</span>
+                <span className="flex-1 truncate">
+                  {z.replace(/_/g, " ")}
+                  {everydayTimezoneName(z) && <span className="text-rb-muted"> · {everydayTimezoneName(z)}</span>}
+                </span>
                 <span className="text-rb-muted">{formatTimeIn(z, now)}</span>
               </button>
             ))}

@@ -1309,7 +1309,10 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   table, everything under `Europe/`, and five Atlantic places that belong
   to European countries; founder 2026-12-16). "Somewhere else? Show every
   time zone" lists all the system has, and the selected and current zones
-  are always listed wherever they are (`offeredTimezones`). Starting on the system's current zone, else the browser's
+  are always listed wherever they are (`offeredTimezones`). The search
+  also matches what people call their zone ("pacific" finds
+  America/Los_Angeles, "eastern" America/New_York; `everydayTimezoneName`,
+  about forty zones), and a row shows that name beside the city. Starting on the system's current zone, else the browser's
   reported zone if the system lists it (`defaultTimezone`; the browser
   comes second because it keeps the zone it started with, so after a
   change it would preselect the old one); the selected zone and every row show
