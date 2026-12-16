@@ -244,16 +244,130 @@ export function defaultTimezone(zones: readonly string[], browserZone: string | 
 }
 
 /**
- * Case-insensitive search over zone names, where a space matches `_` or `/`
- * ("new york" → America/New_York). Capped so the list stays short on a
- * touchscreen.
+ * The United States, Canada, Mexico and Puerto Rico, from the tz database's
+ * own country table (zone1970.tab), less America/Panama, which that table
+ * lists for one Canadian town. Names the system does not have are simply
+ * never offered.
+ */
+const NORTH_AMERICA_TIMEZONES: ReadonlySet<string> = new Set([
+  "America/Adak", "America/Anchorage", "America/Bahia_Banderas", "America/Boise", "America/Cambridge_Bay",
+  "America/Cancun", "America/Chicago", "America/Chihuahua", "America/Ciudad_Juarez", "America/Dawson",
+  "America/Dawson_Creek", "America/Denver", "America/Detroit", "America/Edmonton", "America/Fort_Nelson",
+  "America/Glace_Bay", "America/Goose_Bay", "America/Halifax", "America/Hermosillo",
+  "America/Indiana/Indianapolis", "America/Indiana/Knox", "America/Indiana/Marengo",
+  "America/Indiana/Petersburg", "America/Indiana/Tell_City", "America/Indiana/Vevay",
+  "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Inuvik", "America/Iqaluit",
+  "America/Juneau", "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Los_Angeles",
+  "America/Matamoros", "America/Mazatlan", "America/Menominee", "America/Merida", "America/Metlakatla",
+  "America/Mexico_City", "America/Moncton", "America/Monterrey", "America/New_York", "America/Nome",
+  "America/North_Dakota/Beulah", "America/North_Dakota/Center", "America/North_Dakota/New_Salem",
+  "America/Ojinaga", "America/Phoenix", "America/Puerto_Rico", "America/Rankin_Inlet", "America/Regina",
+  "America/Resolute", "America/Sitka", "America/St_Johns", "America/Swift_Current", "America/Tijuana",
+  "America/Toronto", "America/Vancouver", "America/Whitehorse", "America/Winnipeg", "America/Yakutat",
+  "Pacific/Honolulu",
+]);
+
+/** European places the tz database files under another ocean. */
+const EUROPE_TIMEZONES_ELSEWHERE: ReadonlySet<string> = new Set([
+  "Atlantic/Azores", "Atlantic/Canary", "Atlantic/Faroe", "Atlantic/Madeira", "Atlantic/Reykjavik",
+]);
+
+/** The US, Canada, Mexico or Europe: the zones the step lists before "show every time zone". */
+export function isNorthAmericaOrEuropeTimezone(zone: string): boolean {
+  return zone.startsWith("Europe/") || NORTH_AMERICA_TIMEZONES.has(zone) || EUROPE_TIMEZONES_ELSEWHERE.has(zone);
+}
+
+/**
+ * The zones the step lists, in the order it lists them. By default only
+ * North America (the US, Canada, Mexico) and Europe (founder 2026-12-15):
+ * the system knows about 500 zones, and a search for a common word used to
+ * drown the right answer in places nobody meant. Every other zone is one tap
+ * away (`showAll`), so no owner loses the ability to set theirs.
+ *
+ * The step shows only the first rows of this list until a search narrows it,
+ * so the order matters: `keep` (the selected zone, the system's current one)
+ * comes first and is listed wherever in the world it is, then the zones with
+ * an everyday name (the ones most people want), then the rest.
+ */
+export function offeredTimezones(
+  zones: readonly string[],
+  showAll: boolean,
+  keep: readonly (string | null | undefined)[] = [],
+): string[] {
+  const listed = showAll ? [...zones] : zones.filter((z) => isNorthAmericaOrEuropeTimezone(z) || keep.includes(z));
+  const rank = (z: string) => (keep.includes(z) ? 0 : everydayTimezoneName(z) ? 1 : 2);
+  // Array.prototype.sort is stable: zones of equal rank keep the system's order.
+  return listed.sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * What people call their time zone or the place it covers, for the zones
+ * where that differs from the tz database's city name. An owner thinks "Pacific time"; the database files
+ * it under America/Los_Angeles and keeps "Pacific/" for islands. Shown beside
+ * the zone and matched by the search.
+ */
+export const EVERYDAY_TIMEZONE_NAMES: Readonly<Record<string, string>> = {
+  "America/New_York": "Eastern Time",
+  "America/Detroit": "Eastern Time",
+  "America/Chicago": "Central Time",
+  "America/Denver": "Mountain Time",
+  "America/Boise": "Mountain Time",
+  "America/Phoenix": "Mountain Time, Arizona (no daylight saving)",
+  "America/Los_Angeles": "Pacific Time",
+  "America/Anchorage": "Alaska Time",
+  "Pacific/Honolulu": "Hawaii Time",
+  "America/Puerto_Rico": "Atlantic Time, Puerto Rico",
+  // Canada and Mexico by place, not by a time name: several of these have
+  // changed their daylight-saving rules, and "Pacific Time" beside a zone
+  // that no longer keeps Los Angeles's clock would mislead.
+  "America/Toronto": "Ontario, Quebec",
+  "America/Winnipeg": "Manitoba",
+  "America/Regina": "Saskatchewan",
+  "America/Edmonton": "Alberta",
+  "America/Vancouver": "British Columbia",
+  "America/Halifax": "Nova Scotia, Atlantic Canada",
+  "America/St_Johns": "Newfoundland",
+  "America/Mexico_City": "Central Mexico",
+  "America/Tijuana": "Baja California",
+  "Europe/London": "UK time (GMT/BST)",
+  "Europe/Dublin": "Ireland",
+  "Europe/Lisbon": "Portugal, Western European Time",
+  "Europe/Paris": "France, Central European Time",
+  "Europe/Berlin": "Germany, Central European Time",
+  "Europe/Madrid": "Spain, Central European Time",
+  "Europe/Rome": "Italy, Central European Time",
+  "Europe/Amsterdam": "Netherlands, Central European Time",
+  "Europe/Brussels": "Belgium, Central European Time",
+  "Europe/Zurich": "Switzerland, Central European Time",
+  "Europe/Vienna": "Austria, Central European Time",
+  "Europe/Stockholm": "Sweden, Central European Time",
+  "Europe/Oslo": "Norway, Central European Time",
+  "Europe/Copenhagen": "Denmark, Central European Time",
+  "Europe/Warsaw": "Poland, Central European Time",
+  "Europe/Prague": "Czechia, Central European Time",
+  "Europe/Athens": "Greece, Eastern European Time",
+  "Europe/Helsinki": "Finland, Eastern European Time",
+  "Europe/Bucharest": "Romania, Eastern European Time",
+  "Europe/Kyiv": "Ukraine, Eastern European Time",
+  "Europe/Istanbul": "Turkey",
+};
+
+/** "Pacific Time" for America/Los_Angeles; null where the city name is all there is. */
+export function everydayTimezoneName(zone: string): string | null {
+  return EVERYDAY_TIMEZONE_NAMES[zone] ?? null;
+}
+
+/**
+ * Case-insensitive search over zone names and their everyday names, where a
+ * space matches `_` or `/` ("new york" → America/New_York, "pacific" →
+ * America/Los_Angeles). Capped so the list stays short on a touchscreen.
  */
 export function filterTimezones(zones: readonly string[], query: string, limit = 40): string[] {
   const terms = query.toLowerCase().split(/[\s_/]+/).filter(Boolean);
   if (terms.length === 0) return zones.slice(0, limit);
   const out: string[] = [];
   for (const zone of zones) {
-    const name = zone.toLowerCase();
+    const name = `${zone} ${everydayTimezoneName(zone) ?? ""}`.toLowerCase();
     if (terms.every((t) => name.includes(t))) {
       out.push(zone);
       if (out.length >= limit) break;

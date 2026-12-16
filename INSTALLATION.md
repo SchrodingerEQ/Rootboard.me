@@ -87,6 +87,15 @@ Once you see the desktop:
    ```
    Note the first address (e.g. `192.168.1.42`).
 
+### Turn the Wi-Fi radio on (when you set no Wi-Fi in Imager)
+
+A card flashed with no Wi-Fi network starts with its Wi-Fi radio switched off in NetworkManager, even when nothing is blocked: `nmcli radio wifi` says `disabled`. Rootboard's setup wizard then finds no networks. Setting the Wi-Fi country turns it on, and it stays on across reboots (use your own two-letter country code):
+
+```bash
+sudo raspi-config nonint do_wifi_country US
+nmcli radio wifi    # should print: enabled
+```
+
 ### Recommended power-management tweaks
 
 For a wall-mounted kiosk you want the screen to stay awake forever and Wi-Fi power-saving disabled.
@@ -202,10 +211,10 @@ npm -v
 
 If the Pi already had Debian's own `nodejs` and `npm` (Debian 13 ships Node 20), this replaces them: apt upgrades `nodejs` to 24 and removes Debian's `npm` along with about 120 of its helper packages. That is expected; NodeSource's `nodejs` brings its own `npm`. `sudo apt autoremove` afterwards clears what is left over.
 
-Install git, which step 6 uses:
+Install git, which step 6 uses, and Firefox, which is the kiosk's browser. A fresh Raspberry Pi OS image (Debian 13) has no browser installed at all:
 
 ```bash
-sudo apt-get install -y git
+sudo apt-get install -y git firefox
 ```
 
 (Earlier versions of this guide also installed `chromium-browser`, `unclutter` and `xdotool` here. The kiosk runs Firefox, the other two are X11 tools that do nothing on the Pi's Wayland desktop, and on Debian 13 the `chromium-browser` name makes the whole command fail.)
@@ -385,7 +394,7 @@ The first time the app starts on a unit (no `setup` record in `data/config/dashb
 
 1. **Welcome.**
 2. **Network** — lists nearby Wi-Fi networks (strongest first); tap one, type the password, **Connect**. A hidden network has a "Network not listed? Type its name" option. With Ethernet plugged in, or a saved network that comes up on its own, the step confirms in one line and moves on. Network cannot be skipped.
-3. **Time zone** — a searchable list, starting on the zone the unit is set to now, with the current time shown so a wrong zone is obvious.
+3. **Time zone** — a searchable list of North American and European zones (every other zone is one tap away, under "Somewhere else?"), starting on the zone the unit is set to now, with the current time shown so a wrong zone is obvious.
 4. **Google Calendar** — tap **Connect Google** to sign in on the kiosk ([step 7](#7-connect-your-google-account-on-the-kiosk)). Google's page sends you back to this step, now showing the account, and **Continue** moves on. If Google is already connected (a sign-in or a service-account key file), the step says so. Self-hosting with a service account instead? **Set up manually (self-hosting)** first warns that this takes significant setup on a computer; **Continue with manual setup** leaves the wizard and shows the key-file steps ([Appendix A](#appendix-a--advanced-google-service-account)). The wizard opens again at the next start, so once the key file is in place, tap through it to **Done**. Or **Skip this step**.
 5. **Weather** — the same postal-code lookup as **Settings → System → Weather**.
 6. **Done** — the dashboard appears.
@@ -524,7 +533,17 @@ sudo usermod -aG rootboard-system <kiosk-user>
 sudo install -m 0644 -o root -g root scripts/polkit/50-rootboard-network.rules /etc/polkit-1/rules.d/
 ```
 
-polkit reads the new file straight away; no reboot needed. To check it took, run as that user: `timedatectl --no-ask-password set-timezone "$(timedatectl show -p Timezone --value)"` — no output means it worked; "Interactive authentication required" means the rule or the group membership is missing.
+polkit reads the new file straight away, but **restart the app** (or reboot) afterwards: an app that was already running does not pick up its user's new group.
+
+To check it took, change the time zone through the running app to a zone it is **not** on, then back (setting the zone it already has proves nothing: that succeeds with no rule at all):
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" -d '{"timezone":"UTC"}' http://localhost:5000/api/system/timezone
+# → {"status":"set","timezone":"UTC"}   and `timedatectl` now says UTC
+# then set your own zone back the same way
+```
+
+`{"message":"Rootboard couldn't change the time zone."}` means the rule or the group membership is missing, or the app was not restarted.
 
 Without the rule the wizard still works, but its Wi-Fi and Time zone steps report that they couldn't make the change. Wi-Fi passwords entered in the wizard are stored by NetworkManager in its own system connection profile, never in the app's files or logs.
 
