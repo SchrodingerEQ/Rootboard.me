@@ -47,6 +47,7 @@ import {
   isNetworkInUse,
   isOpenedFromSettings,
   manualSetupLeaveSentence,
+  offeredTimezones,
   SHOW_WIFI_PASSWORD_BY_DEFAULT,
   signalBars,
   startingStep,
@@ -646,6 +647,7 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
   const [loadFailed, setLoadFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [save, setSave] = useState<TzSave>({ kind: "idle" });
   const now = useNow();
 
@@ -668,7 +670,10 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
     void load();
   }, [load]);
 
-  const matches = useMemo(() => filterTimezones(info?.managed ? info.zones : [], query), [info, query]);
+  const matches = useMemo(() => {
+    if (!info?.managed) return [];
+    return filterTimezones(offeredTimezones(info.zones, showAll, [selected, info.current]), query);
+  }, [info, query, showAll, selected]);
 
   const confirm = async () => {
     if (!selected) return;
@@ -769,6 +774,14 @@ function TimezoneStep({ onNext, lastStep }: { onNext: () => void; lastStep: bool
               </button>
             ))}
             {matches.length === 0 && <p className="text-base text-rb-muted">No time zone matches that.</p>}
+            <button
+              type="button"
+              onClick={() => setShowAll(!showAll)}
+              className="w-full h-12 px-4 rounded-md border border-dashed border-rb-border-strong text-left text-base text-rb-muted hover:bg-rb-chip-hover"
+              data-testid="setup-timezone-show-all"
+            >
+              {showAll ? "Show only North America and Europe" : "Somewhere else? Show every time zone"}
+            </button>
           </div>
         </>
       )}

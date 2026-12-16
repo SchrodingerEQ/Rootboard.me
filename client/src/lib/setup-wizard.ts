@@ -244,6 +244,56 @@ export function defaultTimezone(zones: readonly string[], browserZone: string | 
 }
 
 /**
+ * The United States, Canada, Mexico and Puerto Rico, as the tz database's own
+ * country table (zone1970.tab) lists them. Names the system does not have are
+ * simply never offered.
+ */
+const NORTH_AMERICA_TIMEZONES: ReadonlySet<string> = new Set([
+  "America/Adak", "America/Anchorage", "America/Bahia_Banderas", "America/Boise", "America/Cambridge_Bay",
+  "America/Cancun", "America/Chicago", "America/Chihuahua", "America/Ciudad_Juarez", "America/Dawson",
+  "America/Dawson_Creek", "America/Denver", "America/Detroit", "America/Edmonton", "America/Fort_Nelson",
+  "America/Glace_Bay", "America/Goose_Bay", "America/Halifax", "America/Hermosillo",
+  "America/Indiana/Indianapolis", "America/Indiana/Knox", "America/Indiana/Marengo",
+  "America/Indiana/Petersburg", "America/Indiana/Tell_City", "America/Indiana/Vevay",
+  "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Inuvik", "America/Iqaluit",
+  "America/Juneau", "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Los_Angeles",
+  "America/Matamoros", "America/Mazatlan", "America/Menominee", "America/Merida", "America/Metlakatla",
+  "America/Mexico_City", "America/Moncton", "America/Monterrey", "America/New_York", "America/Nome",
+  "America/North_Dakota/Beulah", "America/North_Dakota/Center", "America/North_Dakota/New_Salem",
+  "America/Ojinaga", "America/Phoenix", "America/Puerto_Rico", "America/Rankin_Inlet", "America/Regina",
+  "America/Resolute", "America/Sitka", "America/St_Johns", "America/Swift_Current", "America/Tijuana",
+  "America/Toronto", "America/Vancouver", "America/Whitehorse", "America/Winnipeg", "America/Yakutat",
+  "Pacific/Honolulu",
+]);
+
+/** European places the tz database files under another ocean. */
+const EUROPE_TIMEZONES_ELSEWHERE: ReadonlySet<string> = new Set([
+  "Atlantic/Azores", "Atlantic/Canary", "Atlantic/Faroe", "Atlantic/Madeira", "Atlantic/Reykjavik",
+]);
+
+/** North America or Europe: the zones the step lists before "show every time zone". */
+export function isNearbyTimezone(zone: string): boolean {
+  return zone.startsWith("Europe/") || NORTH_AMERICA_TIMEZONES.has(zone) || EUROPE_TIMEZONES_ELSEWHERE.has(zone);
+}
+
+/**
+ * The zones the step lists. By default only North America and Europe
+ * (founder 2026-12-16): the system knows about 500 zones, and a search for a
+ * common word used to drown the right answer in places nobody meant. Every
+ * other zone is one tap away (`showAll`), so no owner loses the ability to
+ * set theirs. `keep` (the selected zone, the system's current one) always
+ * stays listed, wherever it is.
+ */
+export function offeredTimezones(
+  zones: readonly string[],
+  showAll: boolean,
+  keep: readonly (string | null | undefined)[] = [],
+): string[] {
+  if (showAll) return [...zones];
+  return zones.filter((z) => isNearbyTimezone(z) || keep.includes(z));
+}
+
+/**
  * Case-insensitive search over zone names, where a space matches `_` or `/`
  * ("new york" → America/New_York). Capped so the list stays short on a
  * touchscreen.

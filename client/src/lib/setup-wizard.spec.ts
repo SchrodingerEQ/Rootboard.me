@@ -11,6 +11,8 @@ import {
   filterTimezones,
   formatTimeIn,
   googleStepState,
+  isNearbyTimezone,
+  offeredTimezones,
   isNetworkInUse,
   manualSetupLeaveSentence,
   manualSetupOutcome,
@@ -148,6 +150,30 @@ describe("time zone", () => {
   test("reopened after a change, it starts on the new zone, not the one the browser still reports", () => {
     // The system was just set to New York; the browser started in London and still says so.
     expect(defaultTimezone(zones, "Europe/London", "America/New_York")).toBe("America/New_York");
+  });
+
+  test("by default only North America and Europe are offered", () => {
+    const all = ["Africa/Cairo", "America/Los_Angeles", "America/Sao_Paulo", "Asia/Tokyo", "Atlantic/Reykjavik", "Europe/Paris", "Pacific/Honolulu", "Pacific/Pitcairn", "UTC"];
+    expect(offeredTimezones(all, false)).toEqual(["America/Los_Angeles", "Atlantic/Reykjavik", "Europe/Paris", "Pacific/Honolulu"]);
+  });
+
+  test("the zone the unit is on stays listed even when it is somewhere else", () => {
+    const all = ["America/Chicago", "Asia/Tokyo", "Europe/London"];
+    expect(offeredTimezones(all, false, ["Asia/Tokyo", null])).toEqual(["America/Chicago", "Asia/Tokyo", "Europe/London"]);
+  });
+
+  test("every zone is still reachable with show-all", () => {
+    const all = ["Africa/Cairo", "America/Chicago", "Asia/Tokyo"];
+    expect(offeredTimezones(all, true)).toEqual(all);
+  });
+
+  test("the four mainland US zones, Alaska, Hawaii, Canada and Mexico count as nearby; South America does not", () => {
+    for (const z of ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Mexico_City"]) {
+      expect(isNearbyTimezone(z), z).toBe(true);
+    }
+    for (const z of ["America/Sao_Paulo", "America/Argentina/Buenos_Aires", "Pacific/Pitcairn", "Asia/Kolkata", "UTC"]) {
+      expect(isNearbyTimezone(z), z).toBe(false);
+    }
   });
 
   test("search ignores case and treats spaces as _ or /", () => {

@@ -1304,7 +1304,12 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   paired LAN device can also trigger the check with
   `GET /api/system/network/status?internet=1`.
 - **Time zone step:** searchable list (space matches `_` or `/`, 40
-  shown), starting on the system's current zone, else the browser's
+  shown) of the zones in North America and Europe (`isNearbyTimezone`:
+  the US, Canada, Mexico and Puerto Rico from the tz database's country
+  table, everything under `Europe/`, and five Atlantic places that belong
+  to European countries; founder 2026-12-16). "Somewhere else? Show every
+  time zone" lists all the system has, and the selected and current zones
+  are always listed wherever they are (`offeredTimezones`). Starting on the system's current zone, else the browser's
   reported zone if the system lists it (`defaultTimezone`; the browser
   comes second because it keeps the zone it started with, so after a
   change it would preselect the old one); the selected zone and every row show
