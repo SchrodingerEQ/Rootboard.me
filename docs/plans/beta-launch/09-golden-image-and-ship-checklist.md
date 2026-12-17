@@ -29,7 +29,7 @@ reads. Nothing on the card may come from the reference kiosk's data.
 
 ## 3. Work
 
-1. `scripts/image-check.sh` and the `--final-check` hook.
+1. `scripts/image-check.sh` and the `--final-check` hook. (2026-12-16: `scripts/image-check.sh` written from the first clean-card run and tried on that unit, where it correctly failed on a card in use. It checks decision 2's absent list, the additions of 2026-12-15, and what decision 3 requires that a script can see. Not in it yet: Avahi, the touch setting, the release channel, the `npm audit` review. The `--final-check` hook waits for the provision script.)
    Planned checks include: `data/` holds nothing but the default
    `dashboard.json` and `data/google-oauth-client.json` (decision 2's
    absent list); that client file parses as a Google "installed" client

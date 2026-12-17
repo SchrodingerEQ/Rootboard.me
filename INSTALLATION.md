@@ -467,6 +467,24 @@ sudo apt-get clean
 
 It deletes only the cached `.deb` files in `/var/cache/apt/archives/`, never installed software. Run it after any `apt` upgrade; Settings → System → Diagnostics shows how full the card is (see [Troubleshooting](#read-the-diagnostics-screen-first)).
 
+### Building a unit for someone else: the last check
+
+Before the final shutdown of a card that is going to another household, run the check the project ships. It only reads, and it tells you what would be wrong with handing the card over: something of yours still on it (a saved Wi-Fi network, your calendar, a Google sign-in, your shell history), or something the new owner needs that is missing (the Google sign-in client, the service, the Firefox settings, Wi-Fi switched on).
+
+```bash
+cd /home/pi/calendar-app
+bash scripts/image-check.sh --expect-version <release>
+```
+
+Every line should say `ok`. A `WARN` line is something to read and decide, such as an SSH key of yours that can still log in. Fix any `FAIL`, run it again, then empty the journal and shut down:
+
+```bash
+sudo journalctl --rotate && sudo journalctl --vacuum-time=1s
+sudo shutdown now
+```
+
+Starting the app again after this (even once, to look) creates `calendar.db` again, and opening the browser creates a Firefox profile, so the check has to be the last thing that runs.
+
 ### Let the app change Wi-Fi and the time zone (polkit)
 
 The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as**: the `User=` of the service from step 10. It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do exactly four things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, and set the time zone.
