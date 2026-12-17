@@ -942,8 +942,15 @@ then re-check every 24 h. Dismissals persist per-day (localStorage
 `update-dismissed-date`). The update dialog has Available → In-Progress
 (non-dismissible, polls `/api/update/status` every 1 s) → Complete
 (auto-reload) → Error (Close / Roll Back / Retry) states; a fetch
-failure during polling is *assumed to be the restart* and reloads after
-5 s.
+failure during polling is *assumed to be the restart*. In both cases the
+page does not reload on a timer: it asks `/api/version` once a second and
+reloads when the app answers again after going quiet, or answers with a
+different version (`client/src/lib/reload-after-restart.ts`). The app is
+gone for about three seconds after an update (it exits, `scripts/start.sh`
+waits two seconds, it starts); a reload inside that gap left the kiosk on
+Firefox's "Unable to connect" page (seen 2026-12-17, v1.9.2 to v1.9.3).
+The page that waits is the one from before the update, so the fix shows
+from the first update made *from* a version that has it.
 
 ### 3.8 Kiosk quirks (client)
 

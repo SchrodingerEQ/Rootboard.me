@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { APP_VERSION } from '@shared/version';
+import { reloadWhenAppIsBack } from '@/lib/reload-after-restart';
 
 interface UpdateInfo {
   updateAvailable: boolean;
@@ -54,6 +55,24 @@ function shouldCheckNow(): boolean {
     return true;
   }
   return false;
+}
+
+const VERSION_ANSWER_TIMEOUT_MS = 3000;
+
+/** The version the app reports, or null while it is not answering (it is restarting). */
+async function askAppVersion(): Promise<string | null> {
+  try {
+    const response = await fetch('/api/version', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(VERSION_ANSWER_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const body: { version?: unknown } = await response.json();
+    return typeof body.version === 'string' ? body.version : null;
+  } catch {
+    // A refused or timed-out request is the answer here: the app is not back yet.
+    return null;
+  }
 }
 
 function getNextCheckTime(): Date {
@@ -120,6 +139,19 @@ export function useVersionCheck(): VersionCheckResult {
     setShowNotification(false);
   }, []);
 
+  // One wait per page: the status poll below can report the restart many times.
+  const waitingForRestart = useRef(false);
+  const reloadOnceAppIsBack = useCallback(() => {
+    if (waitingForRestart.current) return;
+    waitingForRestart.current = true;
+    void reloadWhenAppIsBack({
+      askVersion: askAppVersion,
+      pageVersion: APP_VERSION,
+      reload: () => window.location.reload(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    });
+  }, []);
+
   const pollUpdateStatus = useCallback(async () => {
     try {
       const response = await fetch('/api/update/status');
@@ -130,9 +162,7 @@ export function useVersionCheck(): VersionCheckResult {
         if (status.status === 'complete' || status.status === 'error') {
           setIsUpdating(false);
           if (status.status === 'complete' && status.message.includes('Restarting')) {
-            setTimeout(() => {
-              window.location.reload();
-            }, 3000);
+            reloadOnceAppIsBack();
           }
         }
 
@@ -144,13 +174,11 @@ export function useVersionCheck(): VersionCheckResult {
         message: 'Application is restarting with the new version...',
         progress: 95,
       });
-      setTimeout(() => {
-        window.location.reload();
-      }, 5000);
+      reloadOnceAppIsBack();
       return 'restarting';
     }
     return 'idle';
-  }, []);
+  }, [reloadOnceAppIsBack]);
 
   const startUpdate = useCallback(async () => {
     setIsUpdating(true);
