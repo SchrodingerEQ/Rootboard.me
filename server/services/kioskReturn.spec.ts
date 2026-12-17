@@ -1,5 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createKioskReturn, SIGN_IN_RETURN_MS } from "./kioskReturn";
+import { createKioskReturn, returnCommandProblem, SIGN_IN_RETURN_MS } from "./kioskReturn";
+
+describe("a return command that cannot be run is said at start", () => {
+  test("a command that is set but not executable gets one line naming the file and the fix", () => {
+    const line = returnCommandProblem("/opt/example/return-to-rootboard.sh", () => false);
+    expect(line).toContain("/opt/example/return-to-rootboard.sh");
+    expect(line).toContain("chmod +x");
+  });
+
+  test("a runnable command, and no command at all, say nothing", () => {
+    expect(returnCommandProblem("/opt/example/return-to-rootboard.sh", () => true)).toBeNull();
+    expect(returnCommandProblem(undefined, () => false)).toBeNull();
+    expect(returnCommandProblem("  ", () => false)).toBeNull();
+  });
+});
 
 describe("returning the kiosk's browser from a Google sign-in that never came back", () => {
   beforeEach(() => vi.useFakeTimers());

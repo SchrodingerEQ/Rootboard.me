@@ -15,6 +15,7 @@
  */
 
 import { execFile } from "child_process";
+import { accessSync, constants } from "fs";
 
 /** Long enough to type an address, a password and a second step on a
  *  touchscreen; short enough that someone stuck on a refusal page is not left
@@ -37,6 +38,27 @@ function runCommand(command: string): void {
   execFile(command, [], { timeout: RETURN_COMMAND_TIMEOUT_MS }, (error) => {
     if (error) console.error(`[kiosk-return] the return command failed: ${error.message}`);
   });
+}
+
+/**
+ * Why a command that is set cannot be run, or null. The script loses its
+ * executable mark when the app is copied from Windows or unpacked from some
+ * zip files; without this line at start, the first sign of it would be a
+ * sign-in that never comes back.
+ */
+export function returnCommandProblem(command: string | undefined, canRun: (path: string) => boolean = isExecutable): string | null {
+  const path = command?.trim() ?? "";
+  if (!path || canRun(path)) return null;
+  return `[kiosk-return] ${path} is missing or not marked executable, so Rootboard cannot bring the browser back from Google's sign-in page (fix: chmod +x on that file)`;
+}
+
+function isExecutable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function createKioskReturn(deps: KioskReturnDeps = {}) {
@@ -62,7 +84,7 @@ export function createKioskReturn(deps: KioskReturnDeps = {}) {
       // Never keep the server alive for this.
       timer.unref?.();
     },
-    /** Google sent the browser back (whatever the outcome), or the sign-in was dropped. */
+    /** Google sent the browser back, whatever the outcome. */
     signInReturned(): void {
       cancel();
     },
@@ -72,3 +94,6 @@ export function createKioskReturn(deps: KioskReturnDeps = {}) {
 export type KioskReturn = ReturnType<typeof createKioskReturn>;
 
 export const kioskReturn = createKioskReturn({ command: process.env[RETURN_COMMAND_ENV] });
+
+const problemAtStart = returnCommandProblem(process.env[RETURN_COMMAND_ENV]);
+if (problemAtStart) console.error(problemAtStart);

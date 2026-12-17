@@ -191,7 +191,8 @@ even with a token.
   normally `scripts/kiosk/return-to-rootboard.sh`), which asks the running
   Firefox to open `/?google=failed&reason=no-return`; the app then says
   "Google's page didn't come back to Rootboard…". No shell, no arguments,
-  and nothing runs when the variable is unset. The started sign-in itself
+  and nothing runs when the variable is unset. A command that is set
+  but not executable is logged once at start (`returnCommandProblem`). The started sign-in itself
   stays valid for its 15 minutes.
 - **Sign-in client** (`server/services/googleOAuthClient.ts`, decision
   0017 "Client credentials"): the Desktop client's id and secret are
