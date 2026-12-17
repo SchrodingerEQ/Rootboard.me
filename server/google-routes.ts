@@ -25,6 +25,7 @@ import { KIOSK_APP_URL, OAuthClientNotConfiguredError, type CallbackResult, type
 import { MAX_CLIENT_FILE_BYTES } from "./services/googleOAuthClient";
 import type { GoogleAuthStatus } from "./services/googleCalendar";
 import { isSameOriginJsonRequest } from "./middleware/lanAuth";
+import type { KioskReturn } from "./services/kioskReturn";
 
 export interface GoogleRoutesDeps {
   oauth: Pick<GoogleOAuthService, "startSignIn" | "handleCallback" | "signOut">;
@@ -36,6 +37,8 @@ export interface GoogleRoutesDeps {
   isLocalRequest: (req: Request) => boolean;
   /** Validates and saves Google's client JSON (googleOAuthClient.ts); false when invalid. */
   saveClient: (value: unknown) => boolean;
+  /** Brings the kiosk's browser back if Google never returns it (kioskReturn.ts). Absent: no such net. */
+  kioskReturn?: KioskReturn;
 }
 
 export const GOOGLE_ROUTE_PATHS = {
@@ -60,7 +63,7 @@ export function callbackRedirectUrl(result: CallbackResult): string {
 }
 
 export function registerGoogleRoutes(app: Express, deps: GoogleRoutesDeps): void {
-  const { oauth, authStatus, beginAccountChange, clearSyncedEvents, isLocalRequest, saveClient } = deps;
+  const { oauth, authStatus, beginAccountChange, clearSyncedEvents, isLocalRequest, saveClient, kioskReturn } = deps;
 
   // The socket peer must be this machine, and the body JSON with no
   // cross-site Sec-Fetch-Site, so a web page open in the kiosk's own browser
@@ -77,7 +80,10 @@ export function registerGoogleRoutes(app: Express, deps: GoogleRoutesDeps): void
     if (!kioskPost(req, res)) return;
     noStore(res);
     try {
-      res.json({ url: oauth.startSignIn() });
+      const url = oauth.startSignIn();
+      // The browser is about to leave for Google's page: come back by ourselves if it is not returned.
+      kioskReturn?.signInStarted();
+      res.json({ url });
     } catch (error) {
       if (error instanceof OAuthClientNotConfiguredError) {
         return res.status(409).json({ message: error.message, oauthClient: error.clientStatus });
@@ -117,6 +123,7 @@ export function registerGoogleRoutes(app: Express, deps: GoogleRoutesDeps): void
       return res.status(403).json({ message: KIOSK_ONLY_MESSAGE });
     }
     noStore(res);
+    kioskReturn?.signInReturned();
     let result: CallbackResult;
     try {
       result = await oauth.handleCallback({ code: req.query.code, state: req.query.state, error: req.query.error });
