@@ -15,6 +15,7 @@ import {
   formatTimeIn,
   googleStepState,
   isNetworkInUse,
+  isWifiSwitchedOff,
   isNorthAmericaOrEuropeTimezone,
   offeredTimezones,
   manualSetupLeaveSentence,
@@ -124,6 +125,16 @@ describe("failure copy", () => {
     expect(isPlausibleWifiPassword("eightchr", true)).toBe(true);
     expect(isPlausibleWifiPassword("a".repeat(64), true)).toBe(true);
     expect(isPlausibleWifiPassword("z".repeat(64), true)).toBe(false);
+  });
+});
+
+describe("Wi-Fi step: Wi-Fi switched off", () => {
+  test("off only when the unit has Wi-Fi and the status says its switch is off", () => {
+    expect(isWifiSwitchedOff({ hasWifiDevice: true, wifiEnabled: false })).toBe(true);
+    expect(isWifiSwitchedOff({ hasWifiDevice: true, wifiEnabled: true })).toBe(false);
+    // No Wi-Fi hardware is a different message ("plug in a cable"), and an older or unsure answer is not "off".
+    expect(isWifiSwitchedOff({ hasWifiDevice: false, wifiEnabled: false })).toBe(false);
+    expect(isWifiSwitchedOff({ hasWifiDevice: true })).toBe(false);
   });
 });
 

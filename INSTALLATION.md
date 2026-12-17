@@ -89,7 +89,7 @@ Once you see the desktop:
 
 ### Turn the Wi-Fi radio on (when you set no Wi-Fi in Imager)
 
-A card flashed with no Wi-Fi network starts with its Wi-Fi radio switched off in NetworkManager, even when nothing is blocked: `nmcli radio wifi` says `disabled`. Rootboard's setup wizard then finds no networks. Setting the Wi-Fi country turns it on, and it stays on across reboots (use your own two-letter country code):
+A card flashed with no Wi-Fi network starts with its Wi-Fi radio switched off in NetworkManager, even when nothing is blocked: `nmcli radio wifi` says `disabled`. Rootboard's setup wizard then cannot look for networks, and says so ("Wi-Fi is switched off on this Rootboard"). Setting the Wi-Fi country turns it on, and it stays on across reboots (use your own two-letter country code):
 
 ```bash
 sudo raspi-config nonint do_wifi_country US
