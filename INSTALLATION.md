@@ -26,6 +26,8 @@ A complete, step-by-step guide for setting up Rootboard on a Raspberry Pi with a
 
 Appendix A. [Advanced: Google service account](#appendix-a--advanced-google-service-account)
 
+Building a unit for another household? After step 12, see [Seal it and check it](#building-a-unit-for-someone-else-seal-it-and-check-it).
+
 ---
 
 ## 1. What you need
@@ -467,24 +469,6 @@ sudo apt-get clean
 
 It deletes only the cached `.deb` files in `/var/cache/apt/archives/`, never installed software. Run it after any `apt` upgrade; Settings → System → Diagnostics shows how full the card is (see [Troubleshooting](#read-the-diagnostics-screen-first)).
 
-### Building a unit for someone else: the last check
-
-Before the final shutdown of a card that is going to another household, run the check the project ships. It only reads, and it tells you what would be wrong with handing the card over: something of yours still on it (a saved Wi-Fi network, your calendar, a Google sign-in, your shell history), or something the new owner needs that is missing (the Google sign-in client, the service, the Firefox settings, Wi-Fi switched on).
-
-```bash
-cd /home/pi/calendar-app
-bash scripts/image-check.sh --expect-version <release>
-```
-
-Every line should say `ok`. A `WARN` line is something to read and decide, such as an SSH key of yours that can still log in. Fix any `FAIL`, run it again, then empty the journal and shut down:
-
-```bash
-sudo journalctl --rotate && sudo journalctl --vacuum-time=1s
-sudo shutdown now
-```
-
-Starting the app again after this (even once, to look) creates `calendar.db` again, and opening the browser creates a Firefox profile, so the check has to be the last thing that runs.
-
 ### Let the app change Wi-Fi and the time zone (polkit)
 
 The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as**: the `User=` of the service from step 10. It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do exactly four things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, and set the time zone.
@@ -671,6 +655,52 @@ cat /sys/class/net/wlan0/address
 ```
 
 Add that address to the exclusion list in the router's admin interface. Afterwards, `journalctl -u NetworkManager` should stop showing unexplained reconnects every few minutes.
+
+---
+
+## Building a unit for someone else: seal it and check it
+
+Only for a card that is going to another household. A kiosk for your own home skips this section.
+
+Do it last, after steps 1 to 12, over SSH (the screen goes to the desktop when the browser stops). Two things to know first:
+
+- **Build over a network cable.** A unit that joined Wi-Fi during the build has that network saved, and it must not ship. Deleting it ends an SSH session that runs over Wi-Fi, so on a Wi-Fi build do this section with a keyboard at the unit.
+- **If you signed in to Google on this unit to try it, sign out in Settings first.** Deleting the file alone leaves the unit's access listed in your Google account.
+
+```bash
+# 1. Stop the app and the browser: anything still running writes its files again.
+sudo systemctl stop rootboard
+pkill firefox
+
+# 2. Remove what the build left behind. The Google sign-in client stays.
+cd /home/pi/calendar-app
+rm -f calendar.db calendar.db-wal calendar.db-shm
+find data -mindepth 1 ! -name google-oauth-client.json -delete
+rm -rf ~/.npm ~/.cache/node-gyp ~/.cache/mozilla ~/.config/mozilla ~/.mozilla
+rm -f ~/*.log
+
+# 3. Forget any Wi-Fi network the build joined.
+nmcli -t -f NAME,TYPE connection show | sed -n 's/:802-11-wireless$//p' \
+  | while IFS= read -r name; do sudo nmcli connection delete "$name"; done
+
+# 4. Keep this shell's own history off the card.
+unset HISTFILE
+rm -f ~/.bash_history
+
+# 5. Check.
+bash scripts/image-check.sh --expect-version <release>
+```
+
+The check only reads. Each line states something that should be true of a card ready to hand over: nothing of yours on it (a saved Wi-Fi network, your calendar, a Google sign-in, your shell history), and everything its owner needs (the Google sign-in client, the setup wizard armed, Wi-Fi switched on, the service, the Firefox settings). `ok` means it is true and `FAIL` means it is not; the line says what it found. A `WARN` line is for you to read and decide, such as an SSH key of yours that can still log in. Fix every `FAIL` and run it again until it ends with `PASSED`.
+
+Then empty the journal and shut down:
+
+```bash
+sudo journalctl --rotate && sudo journalctl --vacuum-time=1s
+sudo shutdown now
+```
+
+Do not start the unit again to look. Starting the app creates `calendar.db` again and opening the browser creates a Firefox profile, so the next power-on belongs to its owner. They get the setup wizard's Welcome screen.
 
 ---
 
