@@ -258,6 +258,12 @@ describe("status", () => {
       expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, ok(fx.CONNECTION_SHOW))).toBe(true);
     });
 
+    test("but not while Wi-Fi is switched off: nothing to wait for", async () => {
+      const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED), [SAVED_CONNECTIONS]: ok(fx.CONNECTION_SHOW), "nmcli radio wifi": ok("disabled\n") });
+      const status = await createNetworkService({ run, uptime: () => 1 }).status();
+      expect(status).toMatchObject({ wifiEnabled: false, mayConnectByItself: false });
+    });
+
     test("a link in the middle of connecting is worth waiting for, saved or not", async () => {
       expect(await expected(fx.DEVICE_STATUS_WIFI_CONNECTING, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
     });

@@ -1293,7 +1293,9 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   the step shows, it scans by itself. The reason: a scan in that
   state succeeds and finds nothing, which read as "No networks found
   nearby" (seen on a card flashed with no Wi-Fi network). The app cannot
-  switch it on; the install guide's step 3 does. Polls status every 5 s. At boot (`first-run`,
+  switch it on; the install guide's step 3 does. A saved Wi-Fi network
+  does not count toward `mayConnectByItself` while the switch is off, so
+  such a unit waits 30 s at boot, not 90. Polls status every 5 s. At boot (`first-run`,
   `network-only`) it passes on its own 2.5 s after a one-line
   confirmation when Ethernet or any saved connection is up — also when one
   comes up while the step shows — unless a password is being typed, a join
