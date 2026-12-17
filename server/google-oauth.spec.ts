@@ -569,10 +569,13 @@ describe("routes", () => {
   let base = "";
   let oauth: GoogleOAuthService;
   let mode: "oauth" | "service-account" | "none" = "none";
+  const kioskReturn = { signInStarted: vi.fn(), signInReturned: vi.fn() };
 
   beforeEach(async () => {
     oauth = newService();
     mode = "none";
+    kioskReturn.signInStarted.mockClear();
+    kioskReturn.signInReturned.mockClear();
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
@@ -587,6 +590,7 @@ describe("routes", () => {
       saveClient: (value) => writeClientFile(value, clientFile),
       clearSyncedEvents: storageMock.deleteAllCalendarEvents,
       isLocalRequest: (req) => (req.ip ?? "") === "127.0.0.1",
+      kioskReturn,
     });
     server = app.listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
@@ -685,6 +689,25 @@ describe("routes", () => {
     const res = await fetch(`${base}/api/google/start`, { method: "POST", headers: kioskJson, body: "{}" });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ oauthClient: "missing" });
+    // The browser never left, so there is nothing to bring back.
+    expect(kioskReturn.signInStarted).not.toHaveBeenCalled();
+  });
+
+  test("a started sign-in arms the way back, and Google's return, whatever its outcome, disarms it", async () => {
+    const started = await fetch(`${base}/api/google/start`, { method: "POST", headers: kioskJson, body: "{}" });
+    expect(started.status).toBe(200);
+    expect(kioskReturn.signInStarted).toHaveBeenCalledTimes(1);
+    expect(kioskReturn.signInReturned).not.toHaveBeenCalled();
+    // Google sends the browser back with a refusal: still a return.
+    await fetch(`${base}/api/google/callback?error=access_denied&state=x`, { headers: { "x-test-peer": "127.0.0.1" }, redirect: "manual" });
+    expect(kioskReturn.signInReturned).toHaveBeenCalledTimes(1);
+  });
+
+  test("a request from another device cannot arm or disarm the way back", async () => {
+    await fetch(`${base}/api/google/start`, { method: "POST", headers: { "content-type": "application/json", "x-test-peer": "192.0.2.7" }, body: "{}" });
+    await fetch(`${base}/api/google/callback?error=access_denied&state=x`, { headers: { "x-test-peer": "192.0.2.7" }, redirect: "manual" });
+    expect(kioskReturn.signInStarted).not.toHaveBeenCalled();
+    expect(kioskReturn.signInReturned).not.toHaveBeenCalled();
   });
 
   test("PUT /api/google/client saves Google's JSON at 0600 and never echoes the secret", async () => {

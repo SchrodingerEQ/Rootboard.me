@@ -29,6 +29,12 @@ export interface NetworkStatus {
   connection: ActiveConnection | null;
   hasWifiDevice: boolean;
   /**
+   * False only when NetworkManager's own Wi-Fi switch is off (`nmcli radio
+   * wifi` says "disabled"): the device is there, but it cannot scan or join.
+   * True when it is on, when there is no Wi-Fi device, and when it cannot tell.
+   */
+  wifiEnabled: boolean;
+  /**
    * Whether a connection could still come up with nobody touching the unit:
    * a Wi-Fi network is saved (in range or not), a cable is plugged in, or a
    * link is in the middle of connecting. False only when the service knows
