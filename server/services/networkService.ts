@@ -326,13 +326,15 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
    * Whether a link could still come up with nobody touching the unit: one is
    * mid-connect, a cable is plugged in (an Ethernet device in any state but
    * "unavailable", which is how NetworkManager reports no cable), or a Wi-Fi
-   * network is saved for it to rejoin. A read that fails counts as yes, so a
-   * hiccup never cuts the boot wait short.
+   * network is saved for it to rejoin (which it cannot do while the Wi-Fi
+   * switch is off). A read that fails counts as yes, so a hiccup never cuts
+   * the boot wait short.
    */
-  async function mayConnectByItself(list: NetworkDevice[], generalState: string): Promise<boolean> {
+  async function mayConnectByItself(list: NetworkDevice[], generalState: string, wifiEnabled: boolean): Promise<boolean> {
     if (generalState.trim().startsWith("connecting")) return true;
     if (list.some((d) => d.state.startsWith("connecting"))) return true;
     if (list.some((d) => d.type === "ethernet" && d.state !== "unavailable" && d.state !== "unmanaged")) return true;
+    if (!wifiEnabled) return false;
     const saved = await run("nmcli", ["-t", "-f", "NAME,UUID,TYPE", "connection", "show"]);
     if (saved.code !== 0) {
       console.error(`[network] nmcli connection show failed (exit ${saved.code ?? "none"}); assuming a saved network`);
@@ -341,22 +343,35 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
     return parseWifiConnections(saved.stdout).length > 0;
   }
 
+  /**
+   * NetworkManager's own Wi-Fi switch. A card flashed with no Wi-Fi network
+   * can start with it off (nothing is blocked, the country is set, and still
+   * `nmcli radio wifi` says "disabled"); a scan then succeeds and finds
+   * nothing. Only a clear "disabled" counts as off.
+   */
+  async function wifiSwitchedOn(): Promise<boolean> {
+    const r = await run("nmcli", ["radio", "wifi"]);
+    return !(r.code === 0 && r.stdout.trim() === "disabled");
+  }
+
   async function readStatus(): Promise<Omit<NetworkStatus, "internet" | "uptimeSeconds">> {
     const base = {
       managed: await hasNmcli(),
       connected: false,
       connection: null as ActiveConnection | null,
       hasWifiDevice: false,
+      wifiEnabled: true,
       mayConnectByItself: true,
     };
     if (!base.managed) return base;
     const [list, general] = await Promise.all([devices(), run("nmcli", ["-t", "-f", "STATE", "general"])]);
     if (!list) return base;
     base.hasWifiDevice = list.some((d) => d.type === "wifi");
+    if (base.hasWifiDevice) base.wifiEnabled = await wifiSwitchedOn();
     // A failed read of the overall state says nothing either way: keep the default (wait).
     if (general.code !== 0) return base;
     if (!isGloballyConnected(general.stdout)) {
-      base.mayConnectByItself = await mayConnectByItself(list, general.stdout);
+      base.mayConnectByItself = await mayConnectByItself(list, general.stdout, base.wifiEnabled);
       return base;
     }
     const up = list.filter(isUplink);

@@ -47,6 +47,7 @@ import {
   googleStepState,
   isNetworkInUse,
   isOpenedFromSettings,
+  isWifiSwitchedOff,
   manualSetupLeaveSentence,
   offeredTimezones,
   SHOW_WIFI_PASSWORD_BY_DEFAULT,
@@ -328,7 +329,7 @@ function NetworkStep({
   useEffect(() => {
     let cancelled = false;
     void readStatus().then((s) => {
-      if (!cancelled && s?.managed && s.hasWifiDevice) void runScan();
+      if (!cancelled && s?.managed && s.hasWifiDevice && !isWifiSwitchedOff(s)) void runScan();
     });
     const timer = window.setInterval(() => void readStatus(), NETWORK_POLL_MS);
     return () => {
@@ -336,6 +337,15 @@ function NetworkStep({
       window.clearInterval(timer);
     };
   }, [readStatus, runScan]);
+
+  // Wi-Fi switched on while this step shows (whoever built the unit fixed it):
+  // look for networks without being asked.
+  const wifiIsOff = status ? isWifiSwitchedOff(status) : false;
+  const wifiWasOff = useRef(false);
+  useEffect(() => {
+    if (wifiWasOff.current && !wifiIsOff) void runScan();
+    wifiWasOff.current = wifiIsOff;
+  }, [wifiIsOff, runScan]);
 
   // Auto-pass (decision 2): at boot, Ethernet, a connection that is already
   // up, or a saved one coming up while this shows — after a one-line
@@ -551,7 +561,23 @@ function NetworkStep({
         </div>
       )}
 
-      {!target && s.hasWifiDevice && (
+      {wifiIsOff && connected && (
+        // Already online by cable: nothing is wrong, there is just no Wi-Fi list to offer.
+        <p className="text-base text-rb-muted leading-relaxed" data-testid="setup-wifi-off">
+          Wi-Fi is switched off on this Rootboard, so no Wi-Fi networks are listed.
+        </p>
+      )}
+      {wifiIsOff && !connected && (
+        <div className="space-y-2" data-testid="setup-wifi-off">
+          <Failure sentence={FAILURE_COPY.wifiOff} />
+          <p className="text-base text-rb-muted leading-relaxed">
+            Plug in a network cable, or ask whoever set this Rootboard up to switch Wi-Fi on (the install guide's
+            step 3 says how).
+          </p>
+        </div>
+      )}
+
+      {!target && s.hasWifiDevice && !wifiIsOff && (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <p className="flex-1 text-base text-rb-muted">{connected ? "Or choose a different network:" : "Choose your network:"}</p>

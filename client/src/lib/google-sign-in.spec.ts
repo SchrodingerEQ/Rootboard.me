@@ -1,3 +1,4 @@
+import { readFileSync } from "fs";
 import { describe, expect, test } from "vitest";
 import {
   CALLBACK_FAILURE_COPY,
@@ -21,6 +22,15 @@ describe("the return from Google", () => {
     for (const reason of ["denied", "expired", "bad-request", "no-refresh-token", "exchange-failed", "no-client"]) {
       expect(CALLBACK_FAILURE_COPY[reason]).toMatch(/\.$/);
     }
+  });
+
+  test("the kiosk bringing itself back from Google's page says what happened", () => {
+    // The address is the one scripts/kiosk/return-to-rootboard.sh opens: read it from the script.
+    const script = readFileSync("scripts/kiosk/return-to-rootboard.sh", "utf8");
+    const search = /firefox "http:\/\/localhost:5000\/(\?[^"]+)"/.exec(script)?.[1];
+    expect(search).toBe("?google=failed&reason=no-return");
+    expect(readCallbackOutcome(search!)).toEqual({ kind: "failed", sentence: CALLBACK_FAILURE_COPY["no-return"] });
+    expect(CALLBACK_FAILURE_COPY["no-return"]).toMatch(/didn't come back to Rootboard/);
   });
 
   test("the parameters come off the URL, anything else stays", () => {

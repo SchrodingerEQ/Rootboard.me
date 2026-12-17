@@ -91,7 +91,7 @@ Once you see the desktop:
 
 ### Turn the Wi-Fi radio on (when you set no Wi-Fi in Imager)
 
-A card flashed with no Wi-Fi network starts with its Wi-Fi radio switched off in NetworkManager, even when nothing is blocked: `nmcli radio wifi` says `disabled`. Rootboard's setup wizard then finds no networks. Setting the Wi-Fi country turns it on, and it stays on across reboots (use your own two-letter country code):
+A card flashed with no Wi-Fi network starts with its Wi-Fi radio switched off in NetworkManager, even when nothing is blocked: `nmcli radio wifi` says `disabled`. Rootboard's setup wizard then cannot look for networks, and says so ("Wi-Fi is switched off on this Rootboard"). Setting the Wi-Fi country turns it on, and it stays on across reboots (use your own two-letter country code):
 
 ```bash
 sudo raspi-config nonint do_wifi_country US
@@ -408,7 +408,7 @@ sudo systemctl enable --now rootboard.service
 
 Check it: `curl -s http://localhost:5000/api/version` prints the version, and `systemctl is-active rootboard` says `active`. The app's log is in the journal: `journalctl -u rootboard`.
 
-The service runs `scripts/start.sh`, the supervisor described in [step 11](#11-make-the-app-survive-crashes-and-updates).
+The service runs `scripts/start.sh`, the supervisor described in [step 11](#11-make-the-app-survive-crashes-and-updates). It also tells the app where `scripts/kiosk/return-to-rootboard.sh` is: Google's sign-in pages have no link back, so if a sign-in has not returned after five minutes the app uses that script to put Rootboard back on screen. The script has to be marked executable. A Git clone keeps the mark; if you copied the app from Windows or unpacked a zip (Options B to D), run `chmod +x scripts/kiosk/return-to-rootboard.sh`. The app's log says so at start when the mark is missing.
 
 ### 10.3 Give Firefox its kiosk settings
 

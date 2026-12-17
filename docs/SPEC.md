@@ -110,7 +110,7 @@ even with a token.
 | GET | `/api/system/paired-devices` | `{devices:[{id, name, createdAt}]}` (never a hash), no-store | LAN token |
 | DELETE | `/api/system/paired-devices/:id` | Revoke a device; 204, 404 unknown | LAN token |
 | GET | `/widgets/*` | Static community-widget assets (`express.static`) | realpath containment |
-| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, mayConnectByItself, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
+| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, wifiEnabled, mayConnectByItself, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
 | POST | `/api/system/network/scan` | Rescan → `{networks:[{ssid, signal, secured, inUse}]}`; 502 when the scan is refused, 409 when NetworkManager is absent | **localhost-only** |
 | POST | `/api/system/network/connect` | `{ssid, password?, hidden?}` → `{status:"connected"}` or `{status:"failed", reason}` (`bad-password`, `not-found`, `timeout`, `failed`); 400 for a bad SSID or a password of impossible length | **localhost-only** |
 | POST | `/api/system/network/forget` | `{ssid}` → deletes every saved Wi-Fi profile for that SSID (no UI yet) | **localhost-only** |
@@ -181,6 +181,19 @@ even with a token.
     says so when both exist.
   - `service-account` when the key loaded; `none` otherwise (`error` is
     the key-file error).
+- **The way back from Google** (`server/services/kioskReturn.ts`): Connect
+  Google sends the kiosk's only window to Google, and Google does not
+  always send it back (an account that is not allowed gets a refusal page
+  with no link home). Starting a sign-in arms a five-minute timer
+  (`SIGN_IN_RETURN_MS`); Google's callback, whatever its outcome, disarms
+  it. When it fires the server runs the command named in
+  `ROOTBOARD_RETURN_COMMAND` (set by `scripts/kiosk/rootboard.service`,
+  normally `scripts/kiosk/return-to-rootboard.sh`), which asks the running
+  Firefox to open `/?google=failed&reason=no-return`; the app then says
+  "Google's page didn't come back to Rootboard…". No shell, no arguments,
+  and nothing runs when the variable is unset. A command that is set
+  but not executable is logged once at start (`returnCommandProblem`). The started sign-in itself
+  stays valid for its 15 minutes.
 - **Sign-in client** (`server/services/googleOAuthClient.ts`, decision
   0017 "Client credentials"): the Desktop client's id and secret are
   never in the repo. Each unit reads `data/google-oauth-client.json`,
@@ -1285,7 +1298,17 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   `network-only` run passes). From Settings it opens over the running
   dashboard (`fixed inset-0 z-50`; the OSK is `z-[60]`, AuthDialog's
   portal sits above it).
-- **Network step:** polls status every 5 s. At boot (`first-run`,
+- **Network step:** when the unit has Wi-Fi hardware but NetworkManager's
+  Wi-Fi switch is off (`wifiEnabled: false`, from `nmcli radio wifi`), the
+  step says "Wi-Fi is switched off on this Rootboard, so it can't look for
+  networks." with what to do (one quiet line when a cable already has it
+  online), and shows no list and no scan; when the switch comes on while
+  the step shows, it scans by itself. The reason: a scan in that
+  state succeeds and finds nothing, which read as "No networks found
+  nearby" (seen on a card flashed with no Wi-Fi network). The app cannot
+  switch it on; the install guide's step 3 does. A saved Wi-Fi network
+  does not count toward `mayConnectByItself` while the switch is off, so
+  such a unit waits 30 s at boot, not 90. Polls status every 5 s. At boot (`first-run`,
   `network-only`) it passes on its own 2.5 s after a one-line
   confirmation when Ethernet or any saved connection is up — also when one
   comes up while the step shows — unless a password is being typed, a join

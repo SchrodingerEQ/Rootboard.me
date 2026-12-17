@@ -35,6 +35,7 @@ function fakeRun(table: Record<string, CommandResult | ((args: string[]) => Comm
 const NMCLI_VERSION = {
   "nmcli --version": ok("nmcli tool, version 1.42.4\n"),
   "nmcli -t -f RUNNING general": ok("running\n"),
+  "nmcli radio wifi": ok("enabled\n"),
 };
 const TIMEDATECTL_VERSION = {
   "timedatectl --version": ok("systemd 252\n"),
@@ -113,12 +114,13 @@ describe("status", () => {
       connected: true,
       connection: { type: "wifi", device: "wlan0", name: "ExampleHome", ip: "192.0.2.23" },
       hasWifiDevice: true,
+      wifiEnabled: true,
       mayConnectByItself: true,
       uptimeSeconds: 42,
     });
   });
 
-  test("Ethernet wins and needs no Wi-Fi lookup", async () => {
+  test("Ethernet wins and needs no Wi-Fi list lookup", async () => {
     const { run, calls } = fakeRun({
       ...NMCLI_VERSION,
       ...TIMEDATECTL_VERSION,
@@ -128,7 +130,8 @@ describe("status", () => {
     });
     const status = await createNetworkService({ run, uptime: () => 1 }).status();
     expect(status.connection).toEqual({ type: "ethernet", device: "eth0", name: "Wired connection 1", ip: "192.0.2.23" });
-    expect(calls.some((c) => c.includes("wifi"))).toBe(false);
+    // The Wi-Fi switch is still read (the wizard lists Wi-Fi under a wired link too); the scan list is not.
+    expect(calls.some((c) => c.join(" ").includes("device wifi list"))).toBe(false);
   });
 
   test.each([
@@ -176,6 +179,7 @@ describe("status", () => {
       if (key === "nmcli -t -f RUNNING general") return ok("running\n");
       if (key === "nmcli -t -f STATE general") return ok("disconnected\n");
       if (key === SAVED_CONNECTIONS) return ok("");
+      if (key === "nmcli radio wifi") return ok("enabled\n");
       if (key === DEVICE_STATUS) {
         reads++;
         await gate;
@@ -216,6 +220,30 @@ describe("status", () => {
     expect(status.connection).toBeNull();
   });
 
+  describe("the Wi-Fi switch", () => {
+    const wifiEnabled = async (radio: CommandResult) => {
+      const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, ...NOTHING_SAVED, [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED), "nmcli radio wifi": radio });
+      return (await createNetworkService({ run, uptime: () => 1 }).status()).wifiEnabled;
+    };
+
+    test("a unit whose Wi-Fi switch is off says so", async () => {
+      expect(await wifiEnabled(ok("disabled\n"))).toBe(false);
+    });
+
+    test("on, or an answer it cannot read, is not off", async () => {
+      expect(await wifiEnabled(ok("enabled\n"))).toBe(true);
+      expect(await wifiEnabled({ code: 1, stdout: "", stderr: "", missing: false, timedOut: false })).toBe(true);
+      expect(await wifiEnabled(ok("missing\n"))).toBe(true);
+    });
+
+    test("a unit with no Wi-Fi device is never asked", async () => {
+      const { run, calls } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_CONNECTED, [DEVICE_STATUS]: ok("eth0:ethernet:connected:Wired connection 1\nlo:loopback:connected (externally):lo\n"), "nmcli -t -f IP4.ADDRESS device show eth0": ok(fx.DEVICE_SHOW_IP4) });
+      const status = await createNetworkService({ run, uptime: () => 1 }).status();
+      expect(status.wifiEnabled).toBe(true);
+      expect(calls.some((c) => c.join(" ") === "nmcli radio wifi")).toBe(false);
+    });
+  });
+
   describe("not connected: can a connection still come up by itself?", () => {
     const expected = async (deviceStatus: string, saved: CommandResult) => {
       const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(deviceStatus), [SAVED_CONNECTIONS]: saved });
@@ -228,6 +256,12 @@ describe("status", () => {
 
     test("a saved Wi-Fi network may come back", async () => {
       expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, ok(fx.CONNECTION_SHOW))).toBe(true);
+    });
+
+    test("but not while Wi-Fi is switched off: nothing to wait for", async () => {
+      const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED), [SAVED_CONNECTIONS]: ok(fx.CONNECTION_SHOW), "nmcli radio wifi": ok("disabled\n") });
+      const status = await createNetworkService({ run, uptime: () => 1 }).status();
+      expect(status).toMatchObject({ wifiEnabled: false, mayConnectByItself: false });
     });
 
     test("a link in the middle of connecting is worth waiting for, saved or not", async () => {
@@ -267,6 +301,7 @@ describe("status", () => {
       connected: false,
       connection: null,
       hasWifiDevice: false,
+      wifiEnabled: true,
       mayConnectByItself: true,
       uptimeSeconds: 5,
     });
