@@ -51,4 +51,4 @@ page-side fix that works in Firefox and Chromium alike.
   the UI is already tuned for the screen size.
 - Any future rule that sets `touch-action` must keep pinch-zoom out of
   its value; the spec file fails the build otherwise.
-- New kiosk installs apply the Firefox `user.js` prefs during step 4.
+- New kiosk installs apply the Firefox `user.js` prefs during step 4. (2026-12-16: since decision 0029 the same preferences are installed system-wide from `scripts/kiosk/firefox/rootboard.js` in step 10; no `user.js`.)
