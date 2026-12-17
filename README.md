@@ -67,7 +67,7 @@ The same guide is also available in-app at the `/setup` route once the server is
 - Installing Node.js and dependencies
 - Transferring the app to the Pi (USB, direct download, git clone, or SCP)
 - Connecting your Google account on the kiosk (or, for self-hosters, a Google service account)
-- Setting up Chromium kiosk mode with auto-start on boot
+- Setting up Firefox kiosk mode with auto-start on boot (the in-app `/setup` page still shows the older Chromium steps; follow `INSTALLATION.md` for this part)
 - Updating to new versions and rolling back
 - Common troubleshooting
 
