@@ -1102,7 +1102,9 @@ Design: `docs/plans/theme-system/THEME-ENGINE-SPEC.md`; decision 0009.
   `--rb-view-fill`: the canvas colour, or `transparent` when the theme
   sets a background image. The logo is an
   `<img src>` from `useThemeLogo()` (nav rail and screensaver), the app's
-  own logo (`client/src/assets/rootboard-logo.png`, since 2026-12-17) when
+  own logo (`client/src/assets/rootboard-logo.png`, since 2026-12-17; 1024 px
+  square, not a theme logo's 256, because the power-saving overlay shows it
+  at 768 px) when
   the theme has none. Images are not in the boot cache: the
   cached colours show until the theme loads. Built-in images live in
   `client/src/themes/<id>/<slot>.<ext>`; `theme-assets.spec.ts` checks
