@@ -14,6 +14,8 @@ export default tseslint.config(
       "**/dist/",
       "server/public/",
       "widgets/",
+      // Firefox preference files (pref(...) calls Firefox reads), not program code.
+      "scripts/kiosk/firefox/",
       "data/",
       ".update-backups/",
       ".update-temp/",

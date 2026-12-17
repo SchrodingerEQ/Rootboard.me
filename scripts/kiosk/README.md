@@ -1,15 +1,23 @@
-# Kiosk start-up files (drafts)
+# Kiosk start-up files
 
-**Status: drafts, not yet run on a Pi.** Written on 2026-12-15 from the
-fresh-start simulation, for the first clean-card build to prove or correct.
-`INSTALLATION.md` does not point here yet; it will once they have run on
-hardware (`TASKS.md`, "Fresh-start simulation follow-ups, Pi setup").
+The files that make a Raspberry Pi start Rootboard by itself. `INSTALLATION.md`
+steps 10 to 12 install them; this page says what each one is and how far it
+has been proven.
 
-| File | What it is for | What the build must find out |
-|---|---|---|
-| `rootboard.service` | Runs the app under `scripts/start.sh` as a systemd unit. Replaces the `kiosk.sh` in `INSTALLATION.md` step 10, which starts the supervisor itself. Use one or the other, never both: two supervisors fight over port 5000. | Whether the unit should wait for anything else at boot. Whether the app's user can still scan Wi-Fi and set the time zone when started this way (the polkit rule in step 11 exists for this case). |
-| `start-firefox.sh` | Starts `firefox --kiosk` once the app answers. Called from the desktop session's autostart. | The right autostart mechanism under labwc on the current Raspberry Pi OS, how to hide the cursor there, and what a brand-new Firefox profile shows on its first start. |
-| `wifi-selfheal.sh` | The step 12.3 watchdog without a connection name, so it can be installed before the owner has joined any network. | Whether `nmcli device connect` clears the blocked-autoconnect state the way `nmcli con up <name>` does, and how it behaves while the owner is joining a different network in the setup wizard. |
+**Status: ran on a Raspberry Pi 5** (Raspberry Pi OS 64-bit, Debian 13, the
+December 2026 image, labwc desktop) on the first clean-card build,
+2026-12-15. After a reboot the unit came up by itself in the setup wizard,
+full screen, with no desktop, Firefox welcome tab or prompt on the way.
+
+| File | What it does | Proven | Not yet proven |
+|---|---|---|---|
+| `rootboard.service` | Runs the app under `scripts/start.sh` (health check, restart, roll back a failed update) as a systemd unit. | Starts at boot, serves within about 12 s of power-on, and the app reports the supervisor. | An update applied on a unit started this way. |
+| `start-firefox.sh` | Waits for the app to answer, then opens `firefox --kiosk`. | Opens straight onto Rootboard on a brand-new Firefox profile. | The case where the app never answers. |
+| `rootboard-kiosk.desktop` | Desktop autostart entry that calls `start-firefox.sh`. Goes in `~/.config/autostart/`. | Runs at login under labwc. | |
+| `firefox/rootboard.js` | Firefox defaults for every profile: no zoom, a small disk cache, no restore-session prompt. | Read by Firefox 161; needs no existing profile. | That each preference has its effect on a touchscreen (pinch, double-tap). |
+| `firefox/policies.json` | Turns off Firefox's first-run pages, default-browser check, password saving and telemetry. | No first-run page or prompt appeared. | The save-password prompt on the wizard's Wi-Fi field specifically. |
+| `wifi-selfheal.sh` | The step 12.3 watchdog without a connection name, so it can be installed before the owner has joined any network. | Stays silent with no Wi-Fi saved and on a healthy link; Diagnostics shows its count. | That `nmcli device connect` clears the blocked-autoconnect state the way `nmcli con up <name>` does. It has not had to act yet. |
 
 Placeholders (`<kiosk-user>`, `<app-folder>`) are filled in on the unit, never
-in this repo.
+in this repo. Never run this service and the old `kiosk.sh` from earlier
+versions of the guide together: two supervisors fight over port 5000.
