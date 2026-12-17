@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import appLogo from "@assets/image_1753142842256.png";
+import appLogo from "@/assets/rootboard-logo.png";
 import { getActiveThemeLogo, subscribeTheme } from "@/lib/theme-engine";
 
 /**

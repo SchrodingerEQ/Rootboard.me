@@ -104,13 +104,13 @@ If you are forking or republishing this project, complete these one-time securit
 
 1. **Protect your service-account key.** The `service-account.json` key file is gitignored, but if it ever appeared in screenshots or was accidentally committed, treat it as compromised. In Google Cloud Console → IAM & Admin → Service Accounts, open the account, go to the **Keys** tab, and delete the exposed key. Then create a new JSON key and replace the file on your Pi.
 
-2. **Untrack any debugging artifacts.** The `attached_assets/` folder contains personal screenshots (terminal captures, hostnames, IP addresses) that were used during development. The `.gitignore` excludes the entire folder **with one intentional exception** — `attached_assets/image_1753142842256.png`, which is the ScreenSaverLogo imported by the app via Vite's `@assets` alias.
+2. **Untrack any debugging artifacts.** The `attached_assets/` folder contains personal screenshots (terminal captures, hostnames, IP addresses) that were used during development. The `.gitignore` excludes the entire folder **with one intentional exception** — `attached_assets/image_1753142842256.png`, which was the app's default logo until 2026-12-17. The app no longer imports it (its logo is now `client/src/assets/rootboard-logo.png`); the file stays tracked for now.
 
    If your local checkout has other files in `attached_assets/` that were tracked before `.gitignore` was tightened, remove them from the git index (the .gitignore alone does NOT untrack already-tracked files):
    ```bash
    git rm -r --cached attached_assets/
-   git add attached_assets/image_1753142842256.png   # re-add the one logo the app uses
-   git status                                         # verify only the logo is staged from that folder
+   git add attached_assets/image_1753142842256.png   # re-add the one whitelisted picture
+   git status                                         # verify only that picture is staged from that folder
    ```
 
 3. **Verify nothing sensitive is staged for commit.** Run these two checks:
@@ -118,7 +118,7 @@ If you are forking or republishing this project, complete these one-time securit
    # Check 1: no env files, service-account keys, or databases are tracked
    git ls-files | grep -E '(^|/)(\.env|service-account\.json|.*\.db)$'
 
-   # Check 2: only the logo from attached_assets is tracked (should print exactly one filename)
+   # Check 2: only the one whitelisted picture from attached_assets is tracked (should print exactly one filename)
    git ls-files attached_assets/
    ```
    Check 1 should print nothing. Check 2 should print only `attached_assets/image_1753142842256.png`.

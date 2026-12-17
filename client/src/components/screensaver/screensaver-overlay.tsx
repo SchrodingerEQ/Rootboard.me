@@ -6,7 +6,7 @@
  * slice. Do not treat it as the base for anything until then.
  */
 import { useEffect, useState } from 'react';
-import logoImage from "@assets/image_1753142842256.png";
+import logoImage from "@/assets/rootboard-logo.png";
 
 interface ScreensaverOverlayProps {
   isActive: boolean;

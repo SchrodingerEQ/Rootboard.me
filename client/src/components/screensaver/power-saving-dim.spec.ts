@@ -34,9 +34,10 @@ describe("power-saving overlay dimming", () => {
     expect(effectiveDim(false)).toBeCloseTo(POWER_SAVING_DIM, 10);
   });
 
-  test("logo stays faintly visible: its brightest pixels land in a visible band on black", () => {
-    // Brightest opaque pixels of the logo average ~213/255 per channel.
-    const brightest = 213 * effectiveDim(true) * POWER_SAVING_LOGO_OPACITY;
+  test("logo stays faintly visible: its brightest colour lands in a visible band on black", () => {
+    // The app logo's brightest colour is its light green, rgb(173, 202, 41):
+    // a brightness (Rec. 709 luma) of about 184 out of 255.
+    const brightest = 184 * effectiveDim(true) * POWER_SAVING_LOGO_OPACITY;
     expect(brightest).toBeGreaterThanOrEqual(30); // perceptible on black in a dark room
     expect(brightest).toBeLessThanOrEqual(60); // still a night-time screen, not a lamp
   });

@@ -17,7 +17,7 @@
 /** Keep equal to app-shell's useScreensaver `dimBrightness`. */
 export const POWER_SAVING_DIM = 0.2;
 
-/** Logo opacity inside the dimmed overlay (brightest pixels land ~43/255). */
+/** Logo opacity inside the dimmed overlay (the app logo's brightest colour lands ~37/255). */
 export const POWER_SAVING_LOGO_OPACITY = 1;
 
 /** Wake-hint opacity inside the dimmed overlay (white lands ~41/255). */
