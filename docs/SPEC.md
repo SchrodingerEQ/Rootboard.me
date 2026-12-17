@@ -1288,7 +1288,9 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
 - **Network step:** when the unit has Wi-Fi hardware but NetworkManager's
   Wi-Fi switch is off (`wifiEnabled: false`, from `nmcli radio wifi`), the
   step says "Wi-Fi is switched off on this Rootboard, so it can't look for
-  networks." with what to do, and shows no list and no scan: a scan in that
+  networks." with what to do (one quiet line when a cable already has it
+  online), and shows no list and no scan; when the switch comes on while
+  the step shows, it scans by itself. The reason: a scan in that
   state succeeds and finds nothing, which read as "No networks found
   nearby" (seen on a card flashed with no Wi-Fi network). The app cannot
   switch it on; the install guide's step 3 does. Polls status every 5 s. At boot (`first-run`,

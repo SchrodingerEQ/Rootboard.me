@@ -338,6 +338,15 @@ function NetworkStep({
     };
   }, [readStatus, runScan]);
 
+  // Wi-Fi switched on while this step shows (whoever built the unit fixed it):
+  // look for networks without being asked.
+  const wifiIsOff = status ? isWifiSwitchedOff(status) : false;
+  const wifiWasOff = useRef(false);
+  useEffect(() => {
+    if (wifiWasOff.current && !wifiIsOff) void runScan();
+    wifiWasOff.current = wifiIsOff;
+  }, [wifiIsOff, runScan]);
+
   // Auto-pass (decision 2): at boot, Ethernet, a connection that is already
   // up, or a saved one coming up while this shows — after a one-line
   // confirmation. Never while the user is typing a password or joining, and
@@ -439,7 +448,6 @@ function NetworkStep({
 
   const s = status!;
   const ethernet = s.connection?.type === "ethernet";
-  const wifiOff = isWifiSwitchedOff(s);
   const continueLabel = lastStep ? "Done" : "Continue";
 
   return (
@@ -553,7 +561,13 @@ function NetworkStep({
         </div>
       )}
 
-      {wifiOff && (
+      {wifiIsOff && connected && (
+        // Already online by cable: nothing is wrong, there is just no Wi-Fi list to offer.
+        <p className="text-base text-rb-muted leading-relaxed" data-testid="setup-wifi-off">
+          Wi-Fi is switched off on this Rootboard, so no Wi-Fi networks are listed.
+        </p>
+      )}
+      {wifiIsOff && !connected && (
         <div className="space-y-2" data-testid="setup-wifi-off">
           <Failure sentence={FAILURE_COPY.wifiOff} />
           <p className="text-base text-rb-muted leading-relaxed">
@@ -563,7 +577,7 @@ function NetworkStep({
         </div>
       )}
 
-      {!target && s.hasWifiDevice && !wifiOff && (
+      {!target && s.hasWifiDevice && !wifiIsOff && (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <p className="flex-1 text-base text-rb-muted">{connected ? "Or choose a different network:" : "Choose your network:"}</p>
