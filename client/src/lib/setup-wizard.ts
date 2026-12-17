@@ -152,6 +152,14 @@ export const BOOT_NETWORK_GRACE_SECONDS = 90;
  */
 export const BOOT_WINDOW_SECONDS = 300;
 
+/**
+ * The shorter wait when nothing can come up by itself (no saved Wi-Fi, no
+ * cable): long enough for NetworkManager to finish starting, and no longer.
+ * Waiting the full grace there showed "Connecting to the network…" for a
+ * minute and a half on a unit that had no network to connect to.
+ */
+export const BOOT_NETWORK_SETTLE_SECONDS = 30;
+
 /** How often the boot check re-asks while it waits out the grace period. */
 export const BOOT_POLL_MS = 5_000;
 
@@ -159,6 +167,8 @@ export interface NetworkStatusLike {
   managed: boolean;
   connected: boolean;
   uptimeSeconds: number;
+  /** False only when the server knows no connection can come up by itself. */
+  connectionExpected?: boolean;
 }
 
 export type BootNetworkDecision = "wait" | "online" | "offline" | "not-applicable";
@@ -172,7 +182,8 @@ export function bootNetworkDecision(status: NetworkStatusLike | null, firstUptim
   if (!status || !status.managed) return "not-applicable";
   if (status.connected) return "online";
   if (firstUptimeSeconds === null || firstUptimeSeconds > BOOT_WINDOW_SECONDS) return "not-applicable";
-  if (status.uptimeSeconds < BOOT_NETWORK_GRACE_SECONDS) return "wait";
+  const waitSeconds = status.connectionExpected === false ? BOOT_NETWORK_SETTLE_SECONDS : BOOT_NETWORK_GRACE_SECONDS;
+  if (status.uptimeSeconds < waitSeconds) return "wait";
   return "offline";
 }
 

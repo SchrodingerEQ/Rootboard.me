@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { defaultDashboardConfig } from "@shared/dashboard-config";
 import {
   BOOT_NETWORK_GRACE_SECONDS,
+  BOOT_NETWORK_SETTLE_SECONDS,
   BOOT_WINDOW_SECONDS,
   bootNetworkDecision,
   canContinueWithoutNetwork,
@@ -87,6 +88,15 @@ describe("boot network check", () => {
     expect(bootNetworkDecision(status(false, 40), 40)).toBe("wait");
     expect(bootNetworkDecision(status(false, BOOT_NETWORK_GRACE_SECONDS - 1), 40)).toBe("wait");
     expect(bootNetworkDecision(status(false, BOOT_NETWORK_GRACE_SECONDS), 40)).toBe("offline");
+  });
+
+  test("with no saved Wi-Fi and no cable there is nothing to wait for: the Network step opens once NetworkManager has settled", () => {
+    const nothingSaved = (uptimeSeconds: number) => ({ ...status(false, uptimeSeconds), connectionExpected: false });
+    expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS - 1), 20)).toBe("wait");
+    expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("offline");
+    // A saved network (or an unknown answer) still gets the full grace.
+    expect(bootNetworkDecision({ ...status(false, BOOT_NETWORK_SETTLE_SECONDS), connectionExpected: true }, 20)).toBe("wait");
+    expect(bootNetworkDecision(status(false, BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("wait");
   });
 
   test("a page loaded well after boot never opens the wizard for a drop", () => {

@@ -28,6 +28,13 @@ export interface NetworkStatus {
   /** The connection the wizard reports; wired wins over Wi-Fi. */
   connection: ActiveConnection | null;
   hasWifiDevice: boolean;
+  /**
+   * Whether a connection could still come up with nobody touching the unit:
+   * a Wi-Fi network is saved, or a link is in the middle of connecting. False
+   * only when the service knows there is nothing to wait for (no saved Wi-Fi,
+   * no cable); true when connected and when it cannot tell.
+   */
+  connectionExpected: boolean;
   /** Only when the caller asked for the internet check. */
   internet?: "reachable" | "unreachable";
   /** Seconds since the OS booted — the client's boot-time run condition. */
