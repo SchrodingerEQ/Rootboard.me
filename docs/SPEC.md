@@ -110,7 +110,7 @@ even with a token.
 | GET | `/api/system/paired-devices` | `{devices:[{id, name, createdAt}]}` (never a hash), no-store | LAN token |
 | DELETE | `/api/system/paired-devices/:id` | Revoke a device; 204, 404 unknown | LAN token |
 | GET | `/widgets/*` | Static community-widget assets (`express.static`) | realpath containment |
-| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
+| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, mayConnectByItself, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
 | POST | `/api/system/network/scan` | Rescan → `{networks:[{ssid, signal, secured, inUse}]}`; 502 when the scan is refused, 409 when NetworkManager is absent | **localhost-only** |
 | POST | `/api/system/network/connect` | `{ssid, password?, hidden?}` → `{status:"connected"}` or `{status:"failed", reason}` (`bad-password`, `not-found`, `timeout`, `failed`); 400 for a bad SSID or a password of impossible length | **localhost-only** |
 | POST | `/api/system/network/forget` | `{ssid}` → deletes every saved Wi-Fi profile for that SSID (no UI yet) | **localhost-only** |
@@ -1266,7 +1266,14 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
     the OS booted → the dashboard (a reload after an update, or a drop
     later in the day, never opens the wizard); not connected and uptime
     < 90 s → "Connecting to the network…" splash, re-asking every 5 s;
-    still not connected at 90 s → `network-only`.
+    still not connected at 90 s → `network-only`. When the status says
+    `mayConnectByItself: false` (no saved Wi-Fi network, no cable plugged
+    in and no link mid-connect, so nothing can come up by itself) the wait is 30 s, not
+    90: long enough for NetworkManager to finish starting
+    (`BOOT_NETWORK_SETTLE_SECONDS`). A unit set up on a cable and then
+    moved used to sit on the splash for a minute and a half with no
+    network to connect to. An answer the server cannot work out counts as
+    expected, so it never shortens the wait by mistake.
   Once decided, it is never re-run in that page: after "Continue without
   network" (or an auto-pass) the dashboard stays up while offline, and a
   later drop never reopens it. The rule is "once per page load": a reload
