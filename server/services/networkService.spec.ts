@@ -43,6 +43,8 @@ const TIMEDATECTL_VERSION = {
 const DEVICE_STATUS = "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status";
 const GENERAL_CONNECTED = { "nmcli -t -f STATE general": ok("connected\n") };
 const GENERAL_DISCONNECTED = { "nmcli -t -f STATE general": ok("disconnected\n") };
+const SAVED_CONNECTIONS = "nmcli -t -f NAME,UUID,TYPE connection show";
+const NOTHING_SAVED = { [SAVED_CONNECTIONS]: ok("lo:00000000-0000-4000-8000-000000000004:loopback\n") };
 const WIFI_LIST_CACHED = "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list --rescan no";
 const WIFI_LIST_RESCAN = "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list --rescan yes";
 
@@ -111,6 +113,7 @@ describe("status", () => {
       connected: true,
       connection: { type: "wifi", device: "wlan0", name: "ExampleHome", ip: "192.0.2.23" },
       hasWifiDevice: true,
+      mayConnectByItself: true,
       uptimeSeconds: 42,
     });
   });
@@ -142,6 +145,7 @@ describe("status", () => {
     const { run } = fakeRun({
       ...NMCLI_VERSION,
       "nmcli -t -f STATE general": ok("connected (local only)\n"),
+      ...NOTHING_SAVED,
       [DEVICE_STATUS]: ok("docker0:bridge:connected (externally):docker0\nwlan0:wifi:disconnected:\n"),
     });
     const status = await createNetworkService({ run, uptime: () => 1 }).status();
@@ -171,6 +175,7 @@ describe("status", () => {
       if (key === "nmcli --version") return ok("1.42\n");
       if (key === "nmcli -t -f RUNNING general") return ok("running\n");
       if (key === "nmcli -t -f STATE general") return ok("disconnected\n");
+      if (key === SAVED_CONNECTIONS) return ok("");
       if (key === DEVICE_STATUS) {
         reads++;
         await gate;
@@ -190,7 +195,7 @@ describe("status", () => {
 
   test("repeat asks within a few seconds reuse one nmcli read", async () => {
     let t = 0;
-    const { run, calls } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED) });
+    const { run, calls } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, ...NOTHING_SAVED, [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED) });
     const svc = createNetworkService({ run, uptime: () => 1, now: () => t });
     await svc.status();
     await svc.status();
@@ -205,10 +210,53 @@ describe("status", () => {
     ["nothing saved", fx.DEVICE_STATUS_NOTHING_CONNECTED],
     ["still connecting", fx.DEVICE_STATUS_WIFI_CONNECTING],
   ])("%s is not connected (loopback never counts)", async (_name, out) => {
-    const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(out) });
+    const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, ...NOTHING_SAVED, [DEVICE_STATUS]: ok(out) });
     const status = await createNetworkService({ run, uptime: () => 1 }).status();
     expect(status.connected).toBe(false);
     expect(status.connection).toBeNull();
+  });
+
+  describe("not connected: can a connection still come up by itself?", () => {
+    const expected = async (deviceStatus: string, saved: CommandResult) => {
+      const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(deviceStatus), [SAVED_CONNECTIONS]: saved });
+      return (await createNetworkService({ run, uptime: () => 1 }).status()).mayConnectByItself;
+    };
+
+    test("no saved Wi-Fi and no cable: nothing to wait for", async () => {
+      expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(false);
+    });
+
+    test("a saved Wi-Fi network may come back", async () => {
+      expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, ok(fx.CONNECTION_SHOW))).toBe(true);
+    });
+
+    test("a link in the middle of connecting is worth waiting for, saved or not", async () => {
+      expect(await expected(fx.DEVICE_STATUS_WIFI_CONNECTING, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+    });
+
+    test("a cable that is plugged in is worth waiting for, even between attempts", async () => {
+      const idleCable = "eth0:ethernet:disconnected:\nwlan0:wifi:disconnected:\nlo:loopback:connected (externally):lo\n";
+      const cableConnecting = "eth0:ethernet:connecting (getting IP configuration):Wired connection 1\nwlan0:wifi:disconnected:\n";
+      expect(await expected(idleCable, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+      expect(await expected(cableConnecting, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+    });
+
+    test("when the overall state cannot be read, it waits", async () => {
+      const { run } = fakeRun({
+        ...NMCLI_VERSION,
+        "nmcli -t -f STATE general": { code: 1, stdout: "", stderr: "", missing: false, timedOut: false },
+        [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED),
+      });
+      expect((await createNetworkService({ run, uptime: () => 1 }).status()).mayConnectByItself).toBe(true);
+    });
+
+    test("when reading the saved networks times out, it waits", async () => {
+      expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, { code: null, stdout: "", stderr: "", missing: false, timedOut: true })).toBe(true);
+    });
+
+    test("when the saved networks cannot be read, it waits", async () => {
+      expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, { code: 1, stdout: "", stderr: "", missing: false, timedOut: false })).toBe(true);
+    });
   });
 
   test("no nmcli or timedatectl is a capability, not an error", async () => {
@@ -219,6 +267,7 @@ describe("status", () => {
       connected: false,
       connection: null,
       hasWifiDevice: false,
+      mayConnectByItself: true,
       uptimeSeconds: 5,
     });
     expect(await svc.scan()).toEqual({ status: "unmanaged" });

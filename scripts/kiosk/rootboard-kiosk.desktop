@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Rootboard kiosk
+Comment=Opens Firefox in kiosk mode once the Rootboard app answers
+Exec=/bin/bash <app-folder>/scripts/kiosk/start-firefox.sh
+X-GNOME-Autostart-enabled=true

@@ -65,7 +65,7 @@ Appendix A. [Advanced: Google service account](#appendix-a--advanced-google-serv
    - **Locale:** your keyboard layout, and optionally your timezone (the wizard asks for the time zone too).
      > **US users:** Raspberry Pi OS defaults to the UK locale (`en_GB`), which makes the browser's date fields display **day-first** (`02/07/2026` for July 2). If your dates look "wrong" in the event form, that's why. Set the locale here in Imager, or fix it later with `sudo raspi-config nonint do_change_locale en_US.UTF-8` and reboot.
    - **Enable SSH** (optional but recommended — makes remote setup much easier).
-5. Click **Write**, wait for it to finish, then move the card to the Pi.
+5. Click **Write**, wait for it to finish, then move the card to the Pi. (Current images apply these settings at first boot with cloud-init: Imager leaves a `user-data` file on the card's boot partition. The first boot needs a minute or two longer for it.)
 6. Plug in HDMI, USB touch, power, and let it boot. First boot takes 1–2 minutes.
 
 ---
@@ -115,71 +115,45 @@ If the kiosk will sit on a mesh or multi-access-point network, also work through
 
 ## 4. Connect and calibrate the touchscreen
 
-Most modern HDMI + USB touchscreens are plug-and-play on Raspberry Pi OS Bookworm — touch should work the moment the desktop appears.
+Most modern HDMI + USB touchscreens are plug-and-play on Raspberry Pi OS — touch should work the moment the desktop appears.
 
 ### Verify touch is detected
 ```bash
-xinput list
+grep -A1 'I: Bus=0003' /proc/bus/input/devices | grep Name
 ```
-You should see an entry like `WaveShare WS170120` or `ILITEK Multi-Touch`. If your touch device is missing, check the USB cable and try a different port (use the Pi's USB-2 ports, not USB-3, for older touch panels).
+You should see an entry like `N: Name="ILITEK ILITEK-TP"`. If your touch device is missing, check the USB cable and try a different port (use the Pi's USB-2 ports, not USB-3, for older touch panels).
 
-### If touch is offset (Pi 5 / Bookworm)
+### If touch is offset
 
-On Wayland (the default on Bookworm), touch is bound to whichever output is `HDMI-1` by default. If you have multiple displays or rotation, edit `~/.config/labwc/rc.xml` (or `wayfire.ini` depending on your compositor) to map the touch device to the correct output. For most single-screen setups this is unnecessary.
+On the Pi's Wayland desktop (labwc), touch is bound to one output. If you have multiple displays or rotation, edit `~/.config/labwc/rc.xml` (or `wayfire.ini` depending on your compositor) to map the touch device to the correct output. For most single-screen setups this is unnecessary.
 
-### Turn off touch mouse emulation (required)
+### Touch mouse emulation (recommended: off)
 
-By default the labwc compositor (Raspberry Pi OS on the Pi 5) converts touch into **emulated mouse** events, so the browser never receives real touch. Rootboard is built for real touch — the brightness slider, drag gestures and the on-screen keyboard behave best with it. Set `mouseEmulation="no"` on your touch device in `~/.config/labwc/rc.xml`.
+By default the labwc compositor converts touch into **emulated mouse** events, so the browser receives a mouse, not a finger. Rootboard is built for real touch, and the reference kiosk runs with emulation off. On the December 2026 image Rootboard's on-screen keyboard also opened with the default left on; drag gestures and the brightness slider have not been compared, so turn it off if either misbehaves.
 
-1. Find your touch device's exact name:
+The first time a touchscreen is plugged in, Raspberry Pi OS writes `~/.config/labwc/rc.xml` itself, with a line for it. (Before that the file does not exist; only `/etc/xdg/labwc/rc.xml` does.)
+
+1. Look at the line it wrote:
    ```bash
-   grep -A1 'I: Bus=0003' /proc/bus/input/devices | grep Name
+   grep -n '<touch' ~/.config/labwc/rc.xml
    ```
-   You'll see something like `N: Name="ILITEK ILITEK-TP"`. Use the name *without* the `Mouse` suffix if two entries appear.
-2. Back up the file, then set the `<touch>` element (create it inside `<openbox_config>` if it is missing):
+   You'll see something like `<touch deviceName="ILITEK ILITEK-TP (USB 3-2)" mapToOutput="HDMI-A-1" mouseEmulation="yes"/>`. The device name can carry the USB port in brackets; leave it exactly as written.
+2. Back up the file, then change `mouseEmulation="yes"` to `"no"` on that line:
    ```bash
    cp ~/.config/labwc/rc.xml ~/.config/labwc/rc.xml.bak
    nano ~/.config/labwc/rc.xml
    ```
-   ```xml
-   <touch deviceName="ILITEK ILITEK-TP" mapToOutput="HDMI-A-1" mouseEmulation="no"/>
-   ```
-   Replace the device name with yours, and `HDMI-A-1` with your output (`wlr-randr` lists outputs).
 3. Apply it without rebooting:
    ```bash
    kill -HUP "$(pgrep -x labwc)"
    ```
-4. Check: tap and drag on the desktop still work. To undo, restore `rc.xml.bak` and run step 3 again.
+4. Check: tap and drag still work. To undo, restore `rc.xml.bak` and run step 3 again.
 
-### Turn off browser zoom (Firefox)
+### Browser zoom and cache (Firefox)
 
-Rootboard's layout is sized to the screen, so any zoom leaves it panning instead of fitting. The app itself blocks pinch and double-tap zoom with CSS (`touch-action: pan-x pan-y`), but Firefox can still zoom from a keyboard or a trackpad gesture, so pin it off at the browser too. Add these lines to `user.js` in the kiosk's Firefox profile (on Raspberry Pi OS the profile lives under `~/.config/mozilla/firefox/<id>.default-release/`, not `~/.mozilla`; create `user.js` if it does not exist):
+Rootboard's layout is sized to the screen, so any zoom leaves it panning instead of fitting. The app itself blocks pinch and double-tap zoom with CSS (`touch-action: pan-x pan-y`), but Firefox can still zoom from a keyboard or a trackpad gesture, so it is pinned off at the browser too. Firefox's disk cache is also capped at 100 MB, which is plenty for one locally served page on an SD card.
 
-```js
-// Rootboard kiosk: no zoom of any kind
-user_pref("apz.allow_zooming", false);            // touch pinch zoom
-user_pref("apz.allow_double_tap_zooming", false); // double-tap zoom
-user_pref("zoom.minPercent", 100);                // clamp Ctrl +/- and Ctrl+wheel
-user_pref("zoom.maxPercent", 100);
-user_pref("browser.gesture.pinch.in", "");        // trackpad pinch commands
-user_pref("browser.gesture.pinch.out", "");
-user_pref("browser.gesture.pinch.in.shift", "");
-user_pref("browser.gesture.pinch.out.shift", "");
-```
-
-`user.js` is read at every Firefox start, so restart Firefox (or reboot) for it to apply. Check: a two-finger pinch on the dashboard does nothing; scrolling the week view still works.
-
-### Cap the browser cache (Firefox)
-
-Left alone, Firefox picks its own disk cache size, which is more than a kiosk needs on an SD card. Rootboard is one page that the app serves locally, so a small cache costs nothing. Add these lines to the same `user.js`:
-
-```js
-// Rootboard kiosk: keep the disk cache small
-user_pref("browser.cache.disk.smart_size.enabled", false); // stop Firefox choosing the cache size itself
-user_pref("browser.cache.disk.capacity", 102400);          // cache limit in KB: 102400 KB = 100 MB
-```
-
-The first line turns off automatic sizing; Firefox ignores the second line while automatic sizing is on. The second line caps the disk cache at 100 MB. Restart Firefox (or reboot) for it to apply. This caps Firefox's page cache only; it does not limit the `remote-settings` data Firefox keeps beside it, so check Settings → System → Diagnostics now and then.
+Both are set by one file the project ships, `scripts/kiosk/firefox/rootboard.js`, which [step 10](#103-give-firefox-its-kiosk-settings) installs as a system-wide Firefox default. It applies to every profile, including one Firefox has not created yet, so there is no `user.js` to write. The cache cap covers Firefox's page cache only; it does not limit the `remote-settings` data Firefox keeps beside it, so check Settings → System → Diagnostics now and then.
 
 ### Set the monitor's own brightness now
 
@@ -190,8 +164,8 @@ Before mounting the screen, use the **monitor's own buttons / on-screen menu** t
 ### Set screen rotation (if needed)
 Open **Preferences → Screen Configuration**, right-click the display, and choose your orientation. The change persists across reboots.
 
-### Hide the mouse cursor
-We'll do this automatically in Step 10 via `unclutter`.
+### The mouse cursor
+With a touchscreen and nothing else plugged in there is normally no cursor to hide. If an arrow does show on your kiosk, unplug any mouse or wireless receiver first. (`unclutter`, which earlier versions of this guide used, is an X11 tool and does nothing on the Pi's Wayland desktop.)
 
 ---
 
@@ -254,7 +228,7 @@ npm install
 
 ### Option C — Direct download on the Pi
 
-Open Chromium on the Pi → download the project zip from your repo → extract it to `/home/pi/calendar-app` → run `npm install` from Terminal.
+Open Firefox on the Pi → download the project zip from your repo → extract it to `/home/pi/calendar-app` → run `npm install` from Terminal.
 
 ### Option D — SCP from another computer
 
@@ -379,7 +353,7 @@ You should see something like:
 serving on port 5000
 ```
 
-On the Pi's desktop, open Chromium and go to <http://localhost:5000>:
+On the Pi's desktop, open Firefox and go to <http://localhost:5000>:
 1. The [setup wizard](#first-boot-the-setup-wizard) opens first. Work through it (or skip what you've already done here); after **Done** the calendar loads and immediately starts its first sync of the account's calendars (or, with a service account, the calendars you shared with it).
 2. If you instead see a "Service account key file could not be loaded" message, jump to [Troubleshooting](#14-troubleshooting) — usually the file isn't at the path in `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`.
 3. If the calendars look empty but no error appears: signed in with Google, check Settings → Calendars that they are switched on; with a service account, you probably haven't shared them with its `client_email` yet — revisit [A.6](#a6--share-each-calendar-with-the-service-account).
@@ -401,7 +375,7 @@ The first time the app starts on a unit (no `setup` record in `data/config/dashb
 
 Every step but Network has **Skip this step**, and the whole wizard can be replayed later from **Settings → System → Run setup again** (or open **Wi-Fi** / **Time zone** there directly). Nothing changes until you confirm it in a step.
 
-The wizard also opens — on the Network step only — if the unit **boots** with no network at all (for example after moving house): it waits about 90 seconds for NetworkManager to bring a saved connection up first, and moves on by itself the moment one does. If the router is simply off, tap **Continue without network**: chores, dinner and the calendar you already have keep working, and the calendar and weather update again once the network is back. That screen does not come back while the dashboard runs, and a network drop while the dashboard is running never opens it.
+The wizard also opens — on the Network step only — if the unit **boots** with no network at all (for example after moving house): it waits about 90 seconds for NetworkManager to bring a saved connection up first, and moves on by itself the moment one does. (With no Wi-Fi network saved and no cable plugged in there is nothing to wait for, and the screen opens after about 30 seconds. It still moves on by itself if a connection appears.) If the router is simply off, tap **Continue without network**: chores, dinner and the calendar you already have keep working, and the calendar and weather update again once the network is back. That screen does not come back while the dashboard runs, and a network drop while the dashboard is running never opens it.
 
 The Network and Time zone steps need NetworkManager (`nmcli`), `timedatectl` and the polkit rule in [step 11](#let-the-app-change-wi-fi-and-the-time-zone-polkit). On a computer without them (a laptop running `npm run dev`) those two steps say "managed outside Rootboard" and pass.
 
@@ -409,90 +383,66 @@ The Network and Time zone steps need NetworkManager (`nmcli`), `timedatectl` and
 
 ## 10. Set up auto-start kiosk mode
 
-The goal: when the Pi boots, it logs straight into the desktop, opens Chromium fullscreen pointing at the calendar, hides the cursor, and never sleeps.
+The goal: when the Pi boots, the app starts as a service, the desktop logs in by itself and opens Firefox fullscreen on the calendar, and the screen never sleeps.
 
-> **Note:** the reference kiosk (Raspberry Pi 5, Raspberry Pi OS / labwc) now runs **Firefox** in kiosk mode (`firefox --kiosk http://localhost:5000`) rather than Chromium, and this section has not yet been rewritten for it. Whichever browser you use, complete [step 4's touch setup](#turn-off-touch-mouse-emulation-required) first.
+Everything here uses files the project ships in `scripts/kiosk/`. They ran on a Raspberry Pi 5 with the December 2026 image; `scripts/kiosk/README.md` says what has and has not been proven for each. In the commands below, replace `pi` and `/home/pi/calendar-app` if your user or folder is different.
+
+> **Coming from an earlier version of this guide?** It had you create `/home/pi/kiosk.sh` (Chromium) and an autostart entry for it. Remove both before you continue (`rm ~/kiosk.sh ~/.config/autostart/calendar-kiosk.desktop`): that script starts the app's supervisor itself, and two supervisors fight over port 5000.
 
 ### 10.1 Disable screen blanking permanently
 
-Run `sudo raspi-config` → **Display Options → Screen Blanking → No**.
-
-### 10.2 Create the kiosk launch script
-
 ```bash
-nano /home/pi/kiosk.sh
+sudo raspi-config nonint do_blanking 1
 ```
 
-Paste:
+### 10.2 Run the app as a service
 
 ```bash
-#!/bin/bash
-# Wait for the desktop and network to settle
-sleep 10
-
-# Start the calendar server using the included supervisor script.
-# scripts/start.sh handles auto-restart on crash and rollback on failed updates.
 cd /home/pi/calendar-app
-bash scripts/start.sh > /home/pi/calendar-app.log 2>&1 &
-
-# Wait for server to be ready
-for i in $(seq 1 30); do
-  curl -s http://localhost:5000/api/version > /dev/null && break
-  sleep 1
-done
-
-# Kill any prior chromium and disable screen power management
-pkill -f chromium-browser 2>/dev/null
-xset s off       2>/dev/null
-xset -dpms       2>/dev/null
-xset s noblank   2>/dev/null
-
-# Hide the mouse cursor when idle
-unclutter -idle 0.1 -root &
-
-# Launch Chromium in kiosk mode
-chromium-browser \
-  --noerrdialogs --disable-infobars --disable-translate \
-  --disable-features=TranslateUI \
-  --check-for-update-interval=31536000 \
-  --kiosk --incognito \
-  --touch-events=enabled \
-  --overscroll-history-navigation=0 \
-  http://localhost:5000
+sed -e "s#<kiosk-user>#pi#g" -e "s#<app-folder>#/home/pi/calendar-app#g" scripts/kiosk/rootboard.service \
+  | sudo tee /etc/systemd/system/rootboard.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable --now rootboard.service
 ```
 
-Make it executable:
+Check it: `curl -s http://localhost:5000/api/version` prints the version, and `systemctl is-active rootboard` says `active`. The app's log is in the journal: `journalctl -u rootboard`.
+
+The service runs `scripts/start.sh`, the supervisor described in [step 11](#11-make-the-app-survive-crashes-and-updates).
+
+### 10.3 Give Firefox its kiosk settings
+
 ```bash
-chmod +x /home/pi/kiosk.sh
+cd /home/pi/calendar-app
+sudo install -m 0644 -o root -g root scripts/kiosk/firefox/rootboard.js /usr/lib/firefox/browser/defaults/preferences/
+sudo install -D -m 0644 -o root -g root scripts/kiosk/firefox/policies.json /etc/firefox/policies/policies.json
 ```
 
-### 10.3 Auto-launch on desktop login
+The first file is the zoom and cache settings from [step 4](#browser-zoom-and-cache-firefox). The second turns off Firefox's first-run pages, its default-browser question, password saving and telemetry, so a new unit opens straight onto Rootboard.
 
-Create the autostart entry:
+### 10.4 Open Firefox when the desktop starts
+
 ```bash
-mkdir -p /home/pi/.config/autostart
-nano /home/pi/.config/autostart/calendar-kiosk.desktop
+mkdir -p ~/.config/autostart
+sed -e "s#<app-folder>#/home/pi/calendar-app#g" /home/pi/calendar-app/scripts/kiosk/rootboard-kiosk.desktop \
+  > ~/.config/autostart/rootboard-kiosk.desktop
 ```
 
-Paste:
-```
-[Desktop Entry]
-Type=Application
-Name=Calendar Kiosk
-Exec=/home/pi/kiosk.sh
-X-GNOME-Autostart-enabled=true
-```
+At login this runs `scripts/kiosk/start-firefox.sh`, which waits until the app answers and then opens `firefox --kiosk http://localhost:5000`. Waiting for the app, not for a fixed number of seconds, is what keeps Firefox's "Unable to connect" page off the screen on a slow boot.
 
-### 10.4 Make the Pi auto-login to the desktop
+### 10.5 Make the Pi log in to the desktop by itself
 
-`sudo raspi-config` → **System Options → Boot / Auto Login → Desktop Autologin**.
+A card flashed with Raspberry Pi Imager already does: it boots to the desktop as the user you set there. If yours stops at a login screen:
+
+```bash
+sudo raspi-config nonint do_boot_behaviour B4
+```
 
 Reboot:
 ```bash
 sudo reboot
 ```
 
-About 30–45 seconds after power-on, the calendar should be on screen, fullscreen, with the cursor hidden.
+About 75 seconds after power-on the calendar (or, on a new unit, the setup wizard) should be on screen, fullscreen, with no desktop or browser window on the way.
 
 ---
 
@@ -504,11 +454,9 @@ The included `scripts/start.sh` is a supervisor:
 - Restarts on crash
 - Rolls back to the previous version if a fresh install fails its health check
 
-It's already invoked from `kiosk.sh` above, so you get this for free.
+The service from [step 10](#102-run-the-app-as-a-service) runs it, so you get this for free.
 
 The supervisor advertises itself to the app via the `MANAGED_BY_SUPERVISOR=1` env var. The auto-update flow only calls `process.exit(0)` when this var is set, so it won't ever leave the kiosk dead waiting for a manual restart.
-
-> **Optional:** if you'd rather use systemd than the desktop autostart, see `scripts/start.sh` — it's drop-in compatible. Run it from a `systemd --user` service or a system unit, whichever suits your setup.
 
 ### Disk housekeeping
 
@@ -522,7 +470,7 @@ It deletes only the cached `.deb` files in `/var/cache/apt/archives/`, never ins
 
 ### Let the app change Wi-Fi and the time zone (polkit)
 
-The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as** — the user that starts `kiosk.sh` or `scripts/start.sh` (on a systemd install, the unit's `User=`). It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do exactly four things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, and set the time zone.
+The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as**: the `User=` of the service from step 10. It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do exactly four things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, and set the time zone.
 
 The rule grants these to a group, not a named user, so install it like this (replace `<kiosk-user>` with that user):
 
@@ -609,7 +557,13 @@ iw dev wlan0 get power_save
 
 This timer exists because of the `no-secrets` failure described above: once NetworkManager has blocked autoconnect on a headless box, the kiosk sits offline until someone power-cycles it. An explicit `nmcli con up` clears that block, so every minute the timer checks the Wi-Fi interface and asks NetworkManager to bring the profile back up whenever it is neither connected nor in the middle of connecting.
 
-The script — **edit `<connection-name>` on the `CON=` line before pasting**; the heredoc is quoted, so nothing is substituted for you:
+**Building a unit for someone else,** where no network is known yet? Use the version the project ships instead of the script below. It needs no connection name: it asks NetworkManager to bring the Wi-Fi device up with whichever saved network is in range, and stays silent while none is saved. It has run quietly on a Pi, but has not yet had to clear a real `no-secrets` block, so on your own kiosk the script below, with its named connection, is the proven one.
+
+```bash
+sudo install -m 0755 /home/pi/calendar-app/scripts/kiosk/wifi-selfheal.sh /usr/local/sbin/wifi-selfheal
+```
+
+Then skip to "The service and timer". Otherwise, the script — **edit `<connection-name>` on the `CON=` line before pasting**; the heredoc is quoted, so nothing is substituted for you:
 
 ```bash
 sudo tee /usr/local/sbin/wifi-selfheal >/dev/null <<'EOF'
@@ -730,10 +684,8 @@ git pull origin main
 npm install
 rm -rf dist
 npm run build
-# Restart the app. With a systemd unit:
-sudo systemctl restart <your-unit-name>
-# Started by hand or from kiosk.sh: reboot, or stop the supervisor and start it again:
-pkill -f "scripts/start.sh" ; pkill -f "node dist/index.js" ; bash scripts/start.sh
+# Restart the app:
+sudo systemctl restart rootboard
 ```
 
 ---
@@ -785,26 +737,16 @@ rm -rf dist && npm run build && npm start
 ```
 
 ### Touchscreen taps register at the wrong location
-Most likely the touch device is mapped to the wrong display output. Run:
-```bash
-xinput list                                  # find the touch device name
-xinput map-to-output "<TOUCH_DEVICE_NAME>" HDMI-1
-```
-Persist that with the Wayland or X11 mapping config for your desktop environment.
+Most likely the touch device is mapped to the wrong display output. `wlr-randr` lists the outputs; set `mapToOutput` on your touch device's line in `~/.config/labwc/rc.xml` ([step 4](#touch-mouse-emulation-recommended-off)), then run `kill -HUP "$(pgrep -x labwc)"`.
 
-### Cursor still visible
-Make sure `unclutter` is running:
-```bash
-pgrep -a unclutter
-```
-If not, the line in `kiosk.sh` didn't run — check `/home/pi/calendar-app.log` for errors.
+### A mouse cursor is visible
+Unplug any mouse or wireless receiver; a touchscreen alone shows no arrow. If one stays, note what you see and report it: hiding the cursor on the Pi's Wayland desktop is not settled yet.
 
 ### Screen still goes black after ~10 minutes
-You disabled blanking only for the current session. Verify with:
+Screen blanking is still on. Turn it off and reboot:
 ```bash
-grep -i blank /etc/lightdm/lightdm.conf
+sudo raspi-config nonint do_blanking 1
 ```
-And run `sudo raspi-config` → Display Options → Screen Blanking → **No** to make it permanent.
 
 ### Wi-Fi disconnects after hours of idle
 Diagnostics shows **Wi-Fi self-heal (24 h)**: a few reconnects a day means the timer from Step 12 is doing its job; many means the link itself needs attention. Re-apply the power-save fix from Step 3:
@@ -816,10 +758,7 @@ And confirm `/etc/NetworkManager/conf.d/wifi-powersave-off.conf` exists.
 If the Pi stays offline until it is rebooted — `journalctl -u NetworkManager` shows an activation failing with `no-secrets` — NetworkManager has blocked autoconnect on the profile. Step 12 explains why and sets up a `wifi-selfheal` timer that clears it: see [Wi-Fi reliability on a headless Pi](#12-wi-fi-reliability-on-a-headless-pi).
 
 ### App is unreadable / wrong size on a non-21.5" screen
-The UI scales fine, but you can adjust browser zoom in `kiosk.sh`:
-```bash
-chromium-browser --force-device-scale-factor=1.25 ...
-```
+The layout is built for 1920×1080. On a higher-resolution screen everything is smaller; set the display to 1920×1080 in **Preferences → Screen Configuration**. Browser zoom is pinned to 100 % on a kiosk (step 4), so it cannot be used for this.
 
 ### Event form dates look swapped (e.g. 02/07/2026 for July 2)
 The Pi's system locale is `en_GB` (the Raspberry Pi OS default), so the browser renders date fields day-first. The stored dates are correct — only the display order differs. Fix:
@@ -833,7 +772,7 @@ To read the app's state or call its API from a laptop, [pair the laptop](#15-use
 ```bash
 ssh pi@<PI_IP>
 # logs:
-tail -f /home/pi/calendar-app.log
+journalctl -u rootboard -f
 ```
 
 ---
@@ -875,9 +814,11 @@ For a hosted or development install with no touchscreen, `LAN_API_OPEN=true` in 
 | `/home/pi/calendar-app/data/paired-devices.json` | Paired laptops/agents (token hashes only; delete to revoke all) |
 | `/home/pi/calendar-app/data/google-oauth.json` | Google sign-in tokens (mode 0600, never leave the Pi; Sign out deletes it) |
 | `/home/pi/calendar-app/data/google-oauth-client.json` | Google sign-in client (Desktop app JSON from Google Cloud; mode 0600; never in git) |
-| `/home/pi/kiosk.sh` | Launches server + Chromium |
-| `/home/pi/.config/autostart/calendar-kiosk.desktop` | Boot autostart entry |
-| `/home/pi/calendar-app.log` | Server stdout/stderr |
+| `/etc/systemd/system/rootboard.service` | Runs the app at boot (from `scripts/kiosk/`) |
+| `/home/pi/.config/autostart/rootboard-kiosk.desktop` | Opens Firefox in kiosk mode at login |
+| `/usr/lib/firefox/browser/defaults/preferences/rootboard.js` | Firefox kiosk settings (no zoom, small cache) |
+| `/etc/firefox/policies/policies.json` | Firefox policies (no first-run pages, no password saving) |
+| `journalctl -u rootboard` | The app's log |
 
 ---
 

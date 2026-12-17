@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { defaultDashboardConfig } from "@shared/dashboard-config";
 import {
   BOOT_NETWORK_GRACE_SECONDS,
+  BOOT_NETWORK_SETTLE_SECONDS,
   BOOT_WINDOW_SECONDS,
   bootNetworkDecision,
   canContinueWithoutNetwork,
@@ -24,6 +25,7 @@ import {
   signalBars,
   startingStep,
   stepsFor,
+  TIMEZONE_ABBREVIATIONS,
 } from "./setup-wizard";
 import { isPlausibleWifiPassword } from "@shared/system-network";
 
@@ -86,6 +88,15 @@ describe("boot network check", () => {
     expect(bootNetworkDecision(status(false, 40), 40)).toBe("wait");
     expect(bootNetworkDecision(status(false, BOOT_NETWORK_GRACE_SECONDS - 1), 40)).toBe("wait");
     expect(bootNetworkDecision(status(false, BOOT_NETWORK_GRACE_SECONDS), 40)).toBe("offline");
+  });
+
+  test("with no saved Wi-Fi and no cable there is nothing to wait for: the Network step opens once NetworkManager has settled", () => {
+    const nothingSaved = (uptimeSeconds: number) => ({ ...status(false, uptimeSeconds), mayConnectByItself: false });
+    expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS - 1), 20)).toBe("wait");
+    expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("offline");
+    // A saved network (or an unknown answer) still gets the full grace.
+    expect(bootNetworkDecision({ ...status(false, BOOT_NETWORK_SETTLE_SECONDS), mayConnectByItself: true }, 20)).toBe("wait");
+    expect(bootNetworkDecision(status(false, BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("wait");
   });
 
   test("a page loaded well after boot never opens the wizard for a drop", () => {
@@ -202,6 +213,37 @@ describe("time zone", () => {
     for (const [zone, name] of Object.entries(EVERYDAY_TIMEZONE_NAMES)) {
       const word = Object.keys(reference).find((w) => name.startsWith(`${w} Time`));
       if (word) expect(sameClock(zone, reference[word]), `${zone} is labelled ${name}`).toBe(true);
+    }
+  });
+
+  test("search finds a zone by its abbreviation, ahead of names that merely contain it", () => {
+    const zones = ["America/Chicago", "America/Los_Angeles", "America/New_York", "Europe/Berlin", "Europe/Bucharest", "Europe/Budapest", "Europe/London", "Europe/Paris"];
+    expect(filterTimezones(zones, "pst")).toEqual(["America/Los_Angeles"]);
+    expect(filterTimezones(zones, "PDT")).toEqual(["America/Los_Angeles"]);
+    expect(filterTimezones(zones, "ct")).toEqual(["America/Chicago"]);
+    expect(filterTimezones(zones, "cet")).toEqual(["Europe/Berlin", "Europe/Paris"]);
+    expect(filterTimezones(zones, "gmt")).toEqual(["Europe/London"]);
+    // "est" is inside Bucharest and Budapest; Eastern comes first.
+    expect(filterTimezones(zones, "est")).toEqual(["America/New_York", "Europe/Bucharest", "Europe/Budapest"]);
+  });
+
+  test("every abbreviation is one the runtime's tz data uses for that zone", () => {
+    const names = (zone: string) => {
+      const found = new Set<string>();
+      for (const locale of ["en-US", "en-GB", "en-CA"]) {
+        for (const style of ["short", "shortGeneric"] as const) {
+          for (const month of [0, 6]) {
+            const parts = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: style }).formatToParts(new Date(Date.UTC(2027, month, 15, 12)));
+            found.add(parts.find((p) => p.type === "timeZoneName")?.value ?? "");
+          }
+        }
+      }
+      return found;
+    };
+    for (const [zone, listed] of Object.entries(TIMEZONE_ABBREVIATIONS)) {
+      expect(isNorthAmericaOrEuropeTimezone(zone), zone).toBe(true);
+      const real = names(zone);
+      for (const abbreviation of listed.split(" ")) expect(real.has(abbreviation), `${zone}: ${abbreviation}`).toBe(true);
     }
   });
 

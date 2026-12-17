@@ -1,7 +1,7 @@
 # Rootboard.me — As-Built Specification
 
 Regenerated from the code at v1.4.1 (2026-07-23); maintained
-incrementally through the widget-system phases and current as of v1.9.1
+incrementally through the widget-system phases and current as of v1.9.2
 (2026-12), the release that ships the work merged through 2026-12-07
 (latest: theme manifest v3 with the Winter Holiday and Spooky themes,
 in-product feedback, the Node 24 floor). This documents what the app **actually does**, including
@@ -110,7 +110,7 @@ even with a token.
 | GET | `/api/system/paired-devices` | `{devices:[{id, name, createdAt}]}` (never a hash), no-store | LAN token |
 | DELETE | `/api/system/paired-devices/:id` | Revoke a device; 204, 404 unknown | LAN token |
 | GET | `/widgets/*` | Static community-widget assets (`express.static`) | realpath containment |
-| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
+| GET | `/api/system/network/status` | `{managed, connected, connection:{type: wifi\|ethernet\|other, device, name, ip}, hasWifiDevice, mayConnectByItself, uptimeSeconds}` (shapes in `shared/system-network.ts`; the nmcli read is reused for 3 s); `?internet=1` adds `internet: "reachable"\|"unreachable"` (one HEAD to `www.googleapis.com`, answer reused for 15 s; `&recheck=1` from the kiosk itself asks again, sharing a check still in flight), no-store (3.11) | LAN token (2.7) |
 | POST | `/api/system/network/scan` | Rescan → `{networks:[{ssid, signal, secured, inUse}]}`; 502 when the scan is refused, 409 when NetworkManager is absent | **localhost-only** |
 | POST | `/api/system/network/connect` | `{ssid, password?, hidden?}` → `{status:"connected"}` or `{status:"failed", reason}` (`bad-password`, `not-found`, `timeout`, `failed`); 400 for a bad SSID or a password of impossible length | **localhost-only** |
 | POST | `/api/system/network/forget` | `{ssid}` → deletes every saved Wi-Fi profile for that SSID (no UI yet) | **localhost-only** |
@@ -1266,7 +1266,14 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
     the OS booted → the dashboard (a reload after an update, or a drop
     later in the day, never opens the wizard); not connected and uptime
     < 90 s → "Connecting to the network…" splash, re-asking every 5 s;
-    still not connected at 90 s → `network-only`.
+    still not connected at 90 s → `network-only`. When the status says
+    `mayConnectByItself: false` (no saved Wi-Fi network, no cable plugged
+    in and no link mid-connect, so nothing can come up by itself) the wait is 30 s, not
+    90: long enough for NetworkManager to finish starting
+    (`BOOT_NETWORK_SETTLE_SECONDS`). A unit set up on a cable and then
+    moved used to sit on the splash for a minute and a half with no
+    network to connect to. An answer the server cannot work out counts as
+    expected, so it never shortens the wait by mistake.
   Once decided, it is never re-run in that page: after "Continue without
   network" (or an auto-pass) the dashboard stays up while offline, and a
   later drop never reopens it. The rule is "once per page load": a reload
@@ -1319,7 +1326,12 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   row shows that name beside the city. A time name (Eastern, Central,
   Pacific) is given only to a zone that keeps that clock all year, which
   a test checks against the runtime's tz data; Canada and Mexico are
-  named by place. The step starts on the system's current zone, else the browser's
+  named by place. Common abbreviations are searchable too
+  (`TIMEZONE_ABBREVIATIONS`: PST, PDT, PT, EST, CST, MST, AKST, HST, GMT,
+  BST, CET, EET and their like, founder 2026-12-15). An abbreviation
+  must match whole, and zones found by one are listed first, so "est"
+  gives Eastern ahead of Bucharest; a test holds every listed
+  abbreviation to what the runtime's tz data calls that zone. The step starts on the system's current zone, else the browser's
   reported zone if the system lists it (`defaultTimezone`; the browser
   comes second because it keeps the zone it started with, so after a
   change it would preselect the old one); the selected zone and every row show

@@ -322,13 +322,43 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
     return result;
   }
 
+  /**
+   * Whether a link could still come up with nobody touching the unit: one is
+   * mid-connect, a cable is plugged in (an Ethernet device in any state but
+   * "unavailable", which is how NetworkManager reports no cable), or a Wi-Fi
+   * network is saved for it to rejoin. A read that fails counts as yes, so a
+   * hiccup never cuts the boot wait short.
+   */
+  async function mayConnectByItself(list: NetworkDevice[], generalState: string): Promise<boolean> {
+    if (generalState.trim().startsWith("connecting")) return true;
+    if (list.some((d) => d.state.startsWith("connecting"))) return true;
+    if (list.some((d) => d.type === "ethernet" && d.state !== "unavailable" && d.state !== "unmanaged")) return true;
+    const saved = await run("nmcli", ["-t", "-f", "NAME,UUID,TYPE", "connection", "show"]);
+    if (saved.code !== 0) {
+      console.error(`[network] nmcli connection show failed (exit ${saved.code ?? "none"}); assuming a saved network`);
+      return true;
+    }
+    return parseWifiConnections(saved.stdout).length > 0;
+  }
+
   async function readStatus(): Promise<Omit<NetworkStatus, "internet" | "uptimeSeconds">> {
-    const base = { managed: await hasNmcli(), connected: false, connection: null as ActiveConnection | null, hasWifiDevice: false };
+    const base = {
+      managed: await hasNmcli(),
+      connected: false,
+      connection: null as ActiveConnection | null,
+      hasWifiDevice: false,
+      mayConnectByItself: true,
+    };
     if (!base.managed) return base;
     const [list, general] = await Promise.all([devices(), run("nmcli", ["-t", "-f", "STATE", "general"])]);
     if (!list) return base;
     base.hasWifiDevice = list.some((d) => d.type === "wifi");
-    if (general.code !== 0 || !isGloballyConnected(general.stdout)) return base;
+    // A failed read of the overall state says nothing either way: keep the default (wait).
+    if (general.code !== 0) return base;
+    if (!isGloballyConnected(general.stdout)) {
+      base.mayConnectByItself = await mayConnectByItself(list, general.stdout);
+      return base;
+    }
     const up = list.filter(isUplink);
     // Which link to name: wired, then Wi-Fi, then anything else that is up.
     const chosen = up.find((d) => d.type === "ethernet") ?? up.find((d) => d.type === "wifi") ?? up[0];
