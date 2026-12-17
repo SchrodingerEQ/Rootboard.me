@@ -219,9 +219,16 @@ even with a token.
   damaged file reads as signed out and is left in place. `invalid_grant`
   on any call → `markLost()` once, `GoogleAccessLostError`, and later
   calls fail fast without contacting Google (no retry loop).
-- **Testing-status limit:** while the OAuth consent screen is in
-  Testing, only listed test users can sign in and Google expires the
-  refresh token after 7 days (→ the lost state above). Production status
+- **Publishing status:** the project's own consent screen (the client on
+  units the project ships) is In production and not verified since
+  2026-12-16. By Google's documentation any Google account can sign in,
+  Google shows its not-verified warning first, and Google counts users
+  toward a cap of 100 over the life of the project, which stays until
+  the app is verified (decision 0017, update of 2026-12-16). Not yet
+  seen on a unit.
+- **Testing-status limit** (a self-hoster's own client left in Testing):
+  only listed test users can sign in and Google expires the refresh
+  token after 7 days (→ the lost state above). Production status
   removes both.
 - Service-account auth: `GoogleAuth` with the key at
   `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` (default `./service-account.json`),

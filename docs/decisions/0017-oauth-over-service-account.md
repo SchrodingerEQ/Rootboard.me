@@ -83,7 +83,8 @@ Google project owns the identity that reads the tester's calendars.
   sign-in lasts 7 days. Production status (brief 00 §3.2 step 3) must
   come before the tester's unit ships. A fresh client created then goes
   onto each unit as a new `data/google-oauth-client.json` (scp or
-  `PUT /api/google/client`); no release is needed.
+  `PUT /api/google/client`); no release is needed. See the update of
+  2026-12-16 below.
 - Google's pages show in the kiosk browser, where Rootboard's on-screen
   keyboard does not run. A USB keyboard covers typing an address or a
   password; the account picker needs none.
@@ -143,6 +144,20 @@ not in source, docs, tests, fixtures, commit messages or release notes.
   the same as publishing them. A locked-down one needs a per-unit key on
   the card anyway, plus a server to run, and it would break the privacy
   page's "no server" promise.
+
+## Update 2026-12-16 — the app is published (founder)
+
+The founder published the project's sign-in app: its consent screen is
+In production and not verified (brief 00 §3.2 step 3). By Google's
+documentation the two Testing limits above no longer apply to it. In
+their place Google shows its not-verified warning before consent, and
+counts users toward a cap of 100 over the life of the project; the cap
+stays until the app is verified. A self-hoster's own client left in
+Testing keeps both Testing limits.
+
+Not recorded here: whether the units keep the client they had or get a
+new one. Not yet seen on a unit: a sign-in by an account that was never
+a test user, and a sign-in lasting past seven days (`TASKS.md`).
 
 ## Spike results (brief 00 §3.1)
 
