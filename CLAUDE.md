@@ -48,7 +48,7 @@ These are gitignored — confirm none are staged or force-added:
 
 ### 2. No personal data / PII
 - `calendar.db`, `*.db`, `*.db-wal`, `*.db-shm` — contain **real family calendar events** (titles, locations, descriptions).
-- `attached_assets/*` except the one whitelisted picture (the app's default logo until 2026-12-17, no longer imported) — this folder has historically held **personal screenshots, hostnames, and IPs**.
+- `attached_assets/*` (nothing in it is tracked since 2026-12-17) — this folder has historically held **personal screenshots, hostnames, and IPs**.
 - `*.log` (e.g. `firefox-kiosk.log`) — can contain IPs/hostnames.
 - `.local/`, `.agents/`, `.cache/`, `.upm/` — agent artifacts that may contain personal data.
 

@@ -37,12 +37,10 @@ data/
 .update-temp/
 
 # Agent debugging artifacts (contain personal screenshots, hostnames, IPs, OAuth screenshots)
-# Exclude the entire folder EXCEPT one picture: the app's default logo until
-# 2026-12-17. The app no longer imports it (its logo is
-# client/src/assets/rootboard-logo.png); the file stays tracked until the
-# founder decides what happens to it (TASKS.md).
-attached_assets/*
-!attached_assets/image_1753142842256.png
+# Nothing in this folder is tracked. (One picture was until 2026-12-17: the
+# app's earlier default logo. The app's logo is
+# client/src/assets/rootboard-logo.png.)
+attached_assets/
 .local/
 .agents/
 .cache/
