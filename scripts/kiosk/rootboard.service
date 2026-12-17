@@ -15,6 +15,8 @@ After=network.target
 Type=simple
 User=<kiosk-user>
 WorkingDirectory=<app-folder>
+# If a Google sign-in never comes back, the app runs this to show Rootboard again.
+Environment=ROOTBOARD_RETURN_COMMAND=<app-folder>/scripts/kiosk/return-to-rootboard.sh
 ExecStart=/bin/bash <app-folder>/scripts/start.sh
 Restart=always
 RestartSec=5

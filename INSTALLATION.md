@@ -406,7 +406,7 @@ sudo systemctl enable --now rootboard.service
 
 Check it: `curl -s http://localhost:5000/api/version` prints the version, and `systemctl is-active rootboard` says `active`. The app's log is in the journal: `journalctl -u rootboard`.
 
-The service runs `scripts/start.sh`, the supervisor described in [step 11](#11-make-the-app-survive-crashes-and-updates).
+The service runs `scripts/start.sh`, the supervisor described in [step 11](#11-make-the-app-survive-crashes-and-updates). It also tells the app where `scripts/kiosk/return-to-rootboard.sh` is: Google's sign-in pages have no link back, so if a sign-in has not returned after five minutes the app uses that script to put Rootboard back on screen.
 
 ### 10.3 Give Firefox its kiosk settings
 

@@ -50,6 +50,8 @@ export const CALLBACK_FAILURE_COPY: Record<string, string> = {
   "no-refresh-token": "Google didn't give this kiosk lasting access. Tap Connect Google and allow access again.",
   "exchange-failed": "Rootboard couldn't finish signing in with Google. Check the internet connection and try again.",
   "no-client": "This Rootboard has no Google sign-in client configured, so the sign-in couldn't finish.",
+  // Not from the callback: the kiosk brought itself back after Google kept the browser (server/services/kioskReturn.ts).
+  "no-return": "Google's page didn't come back to Rootboard, so nothing was connected. Tap Connect Google to try again.",
 };
 
 const GENERIC_FAILURE = "Google sign-in didn't finish. Tap Connect Google to try again.";

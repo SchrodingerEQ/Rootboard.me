@@ -181,6 +181,18 @@ even with a token.
     says so when both exist.
   - `service-account` when the key loaded; `none` otherwise (`error` is
     the key-file error).
+- **The way back from Google** (`server/services/kioskReturn.ts`): Connect
+  Google sends the kiosk's only window to Google, and Google does not
+  always send it back (an account that is not allowed gets a refusal page
+  with no link home). Starting a sign-in arms a five-minute timer
+  (`SIGN_IN_RETURN_MS`); Google's callback, whatever its outcome, disarms
+  it. When it fires the server runs the command named in
+  `ROOTBOARD_RETURN_COMMAND` (set by `scripts/kiosk/rootboard.service`,
+  normally `scripts/kiosk/return-to-rootboard.sh`), which asks the running
+  Firefox to open `/?google=failed&reason=no-return`; the app then says
+  "Google's page didn't come back to Rootboard…". No shell, no arguments,
+  and nothing runs when the variable is unset. The started sign-in itself
+  stays valid for its 15 minutes.
 - **Sign-in client** (`server/services/googleOAuthClient.ts`, decision
   0017 "Client credentials"): the Desktop client's id and secret are
   never in the repo. Each unit reads `data/google-oauth-client.json`,

@@ -23,6 +23,12 @@ describe("the return from Google", () => {
     }
   });
 
+  test("the kiosk bringing itself back from Google's page says what happened", () => {
+    // scripts/kiosk/return-to-rootboard.sh opens exactly this address.
+    expect(readCallbackOutcome("?google=failed&reason=no-return")).toEqual({ kind: "failed", sentence: CALLBACK_FAILURE_COPY["no-return"] });
+    expect(CALLBACK_FAILURE_COPY["no-return"]).toMatch(/didn't come back to Rootboard/);
+  });
+
   test("the parameters come off the URL, anything else stays", () => {
     expect(withoutCallbackParams("http://localhost:5000/?google=connected")).toBe("/");
     expect(withoutCallbackParams("http://localhost:5000/?google=failed&reason=denied&x=1#h")).toBe("/?x=1#h");
