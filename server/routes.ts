@@ -15,6 +15,7 @@ import { networkService } from "./services/networkService";
 import { registerSystemRoutes } from "./system-routes";
 import { registerGoogleRoutes } from "./google-routes";
 import { googleOAuthService } from "./services/googleOAuth";
+import { kioskReturn } from "./services/kioskReturn";
 import { writeClientFile } from "./services/googleOAuthClient";
 import { pairingService as defaultPairingService, type PairingService } from "./services/pairingService";
 import { getDiagnostics } from "./services/diagnosticsService";
@@ -331,6 +332,7 @@ export async function registerRoutes(app: Express, options: RegisterRoutesOption
     saveClient: (value) => writeClientFile(value),
     clearSyncedEvents: () => storage.deleteAllCalendarEvents(),
     isLocalRequest,
+    kioskReturn,
   });
 
   app.get("/api/update/check", async (req, res) => {
