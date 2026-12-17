@@ -155,9 +155,11 @@ counts users toward a cap of 100 over the life of the project; the cap
 stays until the app is verified. A self-hoster's own client left in
 Testing keeps both Testing limits.
 
-Not recorded here: whether the units keep the client they had or get a
-new one. Not yet seen on a unit: a sign-in by an account that was never
-a test user, and a sign-in lasting past seven days (`TASKS.md`).
+The founder read the status back from the console's Audience page, and
+did not make a new client: every unit keeps the client file it has, so
+nothing has to be copied onto a unit for this. Not yet seen on a unit:
+a sign-in by an account that was never a test user, and a sign-in
+lasting past seven days (`TASKS.md`).
 
 ## Spike results (brief 00 §3.1)
 
