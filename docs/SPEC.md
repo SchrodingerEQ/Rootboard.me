@@ -116,6 +116,7 @@ even with a token.
 | POST | `/api/system/network/forget` | `{ssid}` → deletes every saved Wi-Fi profile for that SSID (no UI yet) | **localhost-only** |
 | GET | `/api/system/timezone` | `{managed:false}` or `{managed:true, current, zones}`, no-store | LAN token (2.7) |
 | POST | `/api/system/timezone` | `{timezone}` (must be in `zones`) → `timedatectl set-timezone`, then `process.env.TZ` so the server follows at once | **localhost-only** |
+| POST | `/api/system/power` | `{action: "restart" \| "power-off"}` → `{status:"started"}`, then `systemctl --no-ask-password reboot` / `poweroff` 1.5 s later; 409 with a sentence when the unit lacks the permission (`busctl` … `CanReboot` / `CanPowerOff` is not "yes"), has no systemd, or an update is being installed (decision 0030) | **localhost-only** |
 
 - **Kiosk-only guard:** `isLocalRequest` (`server/middleware/lanAuth.ts`)
   compares `req.ip`/socket address to `127.0.0.1`, `::1`,
@@ -453,9 +454,13 @@ volume (`fs.statfsSync`), Wi-Fi self-heal count, config warnings
   picker — enable/disable + reorder installed widgets and their
   settings, community widgets, widget-folder errors), **Keyboard** (OSK
   mode), **System** (update check, roll back, Setup: Wi-Fi / Time zone /
-  Run setup again — 3.11, weather status, and two sub-screens:
+  Run setup again — 3.11, weather status, two sub-screens:
   **Diagnostics** and **Pair a device**, 3.7; Back from them returns to
-  System, `parentView` in `settings-nav.ts`). It always
+  System, `parentView` in `settings-nav.ts`; and last, **Power**: Restart
+  and Turn off, each behind a confirmation that says how to turn the unit
+  back on, `power-settings.tsx`, decision 0030. A refusal shows the
+  kiosk's own sentence; if the page is still running 60 s after
+  "started", it says the unit is still on). It always
   reopens on the main screen; a category with a problem (theme error,
   widget-folder error or crashed community widget, missing
   service-account key, the server's latest weather fetch failed) shows
@@ -1450,8 +1455,12 @@ Beta-launch brief 03, decision 0018. Session 1 built the wizard; session
   never be logged. A leading `-` is refused in an SSID and a zone name.
 - **Permissions:** `scripts/polkit/50-rootboard-network.rules` grants the
   `rootboard-system` group `NetworkManager.settings.modify.system`,
-  `.network-control`, `.wifi.scan` and `timedate1.set-timezone`, nothing
-  else (`server/polkit-rule.spec.ts`). Installed by hand per
+  `.network-control`, `.wifi.scan`, `timedate1.set-timezone` and, since
+  v1.9.6, `login1.reboot`, `login1.power-off` and their
+  `-multiple-sessions` forms (decision 0030), nothing else
+  (`server/polkit-rule.spec.ts`). An app update cannot replace the
+  installed copy, so a unit set up earlier refuses Restart and Turn off
+  until the install line is run again. Installed by hand per
   INSTALLATION.md step 11 until brief 06's provision script does it.
 
 ### 3.12 Feedback (`client/src/feedback/`, decision 0019)

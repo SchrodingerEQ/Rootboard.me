@@ -472,7 +472,7 @@ It deletes only the cached `.deb` files in `/var/cache/apt/archives/`, never ins
 
 ### Let the app change Wi-Fi and the time zone (polkit)
 
-The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as**: the `User=` of the service from step 10. It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do exactly four things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, and set the time zone.
+The setup wizard joins Wi-Fi and sets the time zone by running `nmcli` and `timedatectl` as the **same ordinary user the app runs as**: the `User=` of the service from step 10. It never uses `sudo` or root. A polkit rule shipped in `scripts/polkit/` lets that user do a short, fixed list of things without a password prompt: change system connection profiles, activate connections, scan for Wi-Fi, set the time zone, and restart the unit or turn it off (**Settings → System → Power**).
 
 The rule grants these to a group, not a named user, so install it like this (replace `<kiosk-user>` with that user):
 
@@ -494,6 +494,8 @@ curl -s -X POST -H "Content-Type: application/json" -d '{"timezone":"UTC"}' http
 ```
 
 `{"message":"Rootboard couldn't change the time zone."}` means the rule or the group membership is missing, or the app was not restarted.
+
+**Set up before v1.9.6?** Restart and Turn off need the newer copy of this rule, and an app update does not replace it: it is a system file. Run the `sudo install` line above once more (the group and the user are already in place) and restart the app. Until then both buttons answer "This Rootboard isn't set up to restart or turn itself off."
 
 Without the rule the wizard still works, but its Wi-Fi and Time zone steps report that they couldn't make the change. Wi-Fi passwords entered in the wizard are stored by NetworkManager in its own system connection profile, never in the app's files or logs.
 
@@ -814,6 +816,9 @@ The Pi's system locale is `en_GB` (the Raspberry Pi OS default), so the browser 
 sudo raspi-config nonint do_change_locale en_US.UTF-8
 sudo reboot
 ```
+
+### Restart the kiosk, or turn it off
+**Settings → System → Power** has **Restart** and **Turn off**; each asks first. After Turn off the unit starts again when you unplug it and plug it back in (a Raspberry Pi 5 also has a power button). Both work only on the kiosk's own screen, and both wait while an update is being installed. If a button says the unit isn't set up to restart or turn itself off, see [step 11](#let-the-app-change-wi-fi-and-the-time-zone-polkit).
 
 ### Need to access the Pi remotely
 To read the app's state or call its API from a laptop, [pair the laptop](#15-use-the-api-from-a-laptop-on-your-network-pairing); no SSH needed. For the operating system itself, with SSH enabled (Step 2):

@@ -12,6 +12,7 @@ import { lookupPostalCode } from "./services/weatherLookup";
 import { readDashboardConfig, writeDashboardConfig } from "./services/configService";
 import { discoverWidgets, resolveContainedPath } from "./services/widgetDiscovery";
 import { networkService } from "./services/networkService";
+import { powerService } from "./services/powerService";
 import { registerSystemRoutes } from "./system-routes";
 import { registerGoogleRoutes } from "./google-routes";
 import { googleOAuthService } from "./services/googleOAuth";
@@ -611,9 +612,19 @@ export async function registerRoutes(app: Express, options: RegisterRoutesOption
     express.static(path.resolve("widgets"), { index: false }),
   );
 
-  // Wi-Fi and time zone for the first-run wizard (brief 03): mutations
-  // localhost-only, like update/rollback above.
-  registerSystemRoutes(app, { service: networkService, isLocalRequest });
+  // Wi-Fi and time zone for the first-run wizard (brief 03), and restart /
+  // turn off (decision 0030): mutations localhost-only, like update/rollback
+  // above. Every status but idle, complete and error means an update or a
+  // roll-back is at work on the app's files.
+  const UPDATE_BUSY_STATUSES: ReadonlySet<string> = new Set([
+    "checking", "downloading", "backing-up", "extracting", "installing", "restarting", "rolling-back",
+  ]);
+  registerSystemRoutes(app, {
+    service: networkService,
+    power: powerService,
+    updateInProgress: () => UPDATE_BUSY_STATUSES.has(getUpdateStatus().status),
+    isLocalRequest,
+  });
 
   const httpServer = createServer(app);
   return httpServer;
