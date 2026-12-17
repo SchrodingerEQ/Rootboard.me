@@ -184,7 +184,10 @@ even with a token.
 - **The way back from Google** (`server/services/kioskReturn.ts`): Connect
   Google sends the kiosk's only window to Google, and Google does not
   always send it back (an account that is not allowed gets a refusal page
-  with no link home). Starting a sign-in arms a five-minute timer
+  with no link home, and **Back to safety** on Google's not-verified
+  warning opens a Google help page, seen on a kiosk 2026-12-16; the
+  return from that page has not been watched).
+  Starting a sign-in arms a five-minute timer
   (`SIGN_IN_RETURN_MS`); Google's callback, whatever its outcome, disarms
   it. When it fires the server runs the command named in
   `ROOTBOARD_RETURN_COMMAND` (set by `scripts/kiosk/rootboard.service`,
