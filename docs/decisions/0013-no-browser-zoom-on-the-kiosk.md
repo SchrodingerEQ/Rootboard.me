@@ -52,3 +52,15 @@ page-side fix that works in Firefox and Chromium alike.
 - Any future rule that sets `touch-action` must keep pinch-zoom out of
   its value; the spec file fails the build otherwise.
 - New kiosk installs apply the Firefox `user.js` prefs during step 4. (2026-12-16: since decision 0029 the same preferences are installed system-wide from `scripts/kiosk/firefox/rootboard.js` in step 10; no `user.js`.)
+
+## Update 2026-12-16 — zoom stays off on outside pages too (founder)
+
+The Firefox preferences switch zoom off on every page, not only on
+Rootboard's own. That showed on Google's sign-in: its not-verified
+warning has a small text link that is hard to tap with a finger, and
+the page cannot be enlarged. Asked whether to leave `apz.allow_zooming`
+on so a pinch could enlarge outside pages, with Rootboard's own pages
+still held by their `touch-action` rule, the founder declined: he does
+not want pinch zoom brought back, because when it was on before it
+zoomed the calendar and its size kept getting messed up. The change was
+not tried. Both layers stay as they are.
