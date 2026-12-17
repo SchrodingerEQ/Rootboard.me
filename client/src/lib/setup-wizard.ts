@@ -196,6 +196,7 @@ export const FAILURE_COPY = {
   timeout: "The network didn't answer in time.",
   failed: "Rootboard couldn't join that network.",
   scan: "Rootboard couldn't look for networks.",
+  wifiOff: "Wi-Fi is switched off on this Rootboard, so it can't look for networks.",
   timezone: "Rootboard couldn't change the time zone.",
   server: "Rootboard's own server didn't answer.",
 } as const;
@@ -214,6 +215,16 @@ export function connectFailureSentence(reason: string | undefined): string {
 }
 
 // --- Wi-Fi step -----------------------------------------------------------------
+
+/**
+ * The unit has Wi-Fi hardware but its Wi-Fi switch is off. The wizard cannot
+ * turn it on (the app has no permission to), so it says so plainly: a scan
+ * in this state comes back empty, and "No networks found nearby" in a house
+ * full of networks sends the owner looking for the wrong fault.
+ */
+export function isWifiSwitchedOff(status: { hasWifiDevice: boolean; wifiEnabled?: boolean }): boolean {
+  return status.hasWifiDevice && status.wifiEnabled === false;
+}
 
 /**
  * The Wi-Fi password starts hidden, as password fields do, with a "Show

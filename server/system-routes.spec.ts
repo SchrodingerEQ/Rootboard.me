@@ -12,6 +12,7 @@ function fakeService(): NetworkService {
       connected: false,
       connection: null,
       hasWifiDevice: true,
+      wifiEnabled: true,
       mayConnectByItself: true,
       uptimeSeconds: 10,
     })),

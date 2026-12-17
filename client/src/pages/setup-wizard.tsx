@@ -47,6 +47,7 @@ import {
   googleStepState,
   isNetworkInUse,
   isOpenedFromSettings,
+  isWifiSwitchedOff,
   manualSetupLeaveSentence,
   offeredTimezones,
   SHOW_WIFI_PASSWORD_BY_DEFAULT,
@@ -328,7 +329,7 @@ function NetworkStep({
   useEffect(() => {
     let cancelled = false;
     void readStatus().then((s) => {
-      if (!cancelled && s?.managed && s.hasWifiDevice) void runScan();
+      if (!cancelled && s?.managed && s.hasWifiDevice && !isWifiSwitchedOff(s)) void runScan();
     });
     const timer = window.setInterval(() => void readStatus(), NETWORK_POLL_MS);
     return () => {
@@ -438,6 +439,7 @@ function NetworkStep({
 
   const s = status!;
   const ethernet = s.connection?.type === "ethernet";
+  const wifiOff = isWifiSwitchedOff(s);
   const continueLabel = lastStep ? "Done" : "Continue";
 
   return (
@@ -551,7 +553,17 @@ function NetworkStep({
         </div>
       )}
 
-      {!target && s.hasWifiDevice && (
+      {wifiOff && (
+        <div className="space-y-2" data-testid="setup-wifi-off">
+          <Failure sentence={FAILURE_COPY.wifiOff} />
+          <p className="text-base text-rb-muted leading-relaxed">
+            Plug in a network cable, or ask whoever set this Rootboard up to switch Wi-Fi on (the install guide's
+            step 3 says how).
+          </p>
+        </div>
+      )}
+
+      {!target && s.hasWifiDevice && !wifiOff && (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <p className="flex-1 text-base text-rb-muted">{connected ? "Or choose a different network:" : "Choose your network:"}</p>

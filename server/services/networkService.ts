@@ -341,18 +341,31 @@ export function createNetworkService(deps: NetworkServiceDeps = {}) {
     return parseWifiConnections(saved.stdout).length > 0;
   }
 
+  /**
+   * NetworkManager's own Wi-Fi switch. A card flashed with no Wi-Fi network
+   * can start with it off (nothing is blocked, the country is set, and still
+   * `nmcli radio wifi` says "disabled"); a scan then succeeds and finds
+   * nothing. Only a clear "disabled" counts as off.
+   */
+  async function wifiSwitchedOn(): Promise<boolean> {
+    const r = await run("nmcli", ["radio", "wifi"]);
+    return !(r.code === 0 && r.stdout.trim() === "disabled");
+  }
+
   async function readStatus(): Promise<Omit<NetworkStatus, "internet" | "uptimeSeconds">> {
     const base = {
       managed: await hasNmcli(),
       connected: false,
       connection: null as ActiveConnection | null,
       hasWifiDevice: false,
+      wifiEnabled: true,
       mayConnectByItself: true,
     };
     if (!base.managed) return base;
     const [list, general] = await Promise.all([devices(), run("nmcli", ["-t", "-f", "STATE", "general"])]);
     if (!list) return base;
     base.hasWifiDevice = list.some((d) => d.type === "wifi");
+    if (base.hasWifiDevice) base.wifiEnabled = await wifiSwitchedOn();
     // A failed read of the overall state says nothing either way: keep the default (wait).
     if (general.code !== 0) return base;
     if (!isGloballyConnected(general.stdout)) {
