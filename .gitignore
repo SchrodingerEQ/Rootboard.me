@@ -37,10 +37,10 @@ data/
 .update-temp/
 
 # Agent debugging artifacts (contain personal screenshots, hostnames, IPs, OAuth screenshots)
-# Exclude the entire folder EXCEPT the one logo image actually imported by the app
-# (the @assets alias in vite.config.ts points to attached_assets/).
-attached_assets/*
-!attached_assets/image_1753142842256.png
+# Nothing in this folder is tracked. (One picture was until 2026-12-17: the
+# app's earlier default logo. The app's logo is
+# client/src/assets/rootboard-logo.png.)
+attached_assets/
 .local/
 .agents/
 .cache/

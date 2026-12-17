@@ -103,6 +103,22 @@ describe("built-in theme images", () => {
   }
 });
 
+describe("the app's own logo", () => {
+  // Shown in the nav rail and on the screensaver when the theme declares no
+  // logo (hooks/use-theme-logo.ts). It ships in the same public tarball as the
+  // theme images, so it keeps to the logo slot's rules.
+  const file = path.join(THEMES_DIR, "..", "assets", "rootboard-logo.png");
+
+  test("is a PNG with a transparent background, within the logo budget, with no metadata", () => {
+    const bytes = fs.readFileSync(file);
+    const PNG_COLOUR_TYPE_RGBA = 6;
+    expect(bytes.toString("latin1", 1, 4)).toBe("PNG");
+    expect(bytes[25]).toBe(PNG_COLOUR_TYPE_RGBA);
+    expect(themeImageBudgetProblem("logo", bytes.length)).toBeNull();
+    expect(metadataProblem(path.basename(file), bytes)).toBeNull();
+  });
+});
+
 describe("the asset check itself", () => {
   const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   function chunk(type: string, data = Buffer.alloc(0)): Buffer {
