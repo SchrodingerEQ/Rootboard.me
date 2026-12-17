@@ -113,7 +113,7 @@ describe("status", () => {
       connected: true,
       connection: { type: "wifi", device: "wlan0", name: "ExampleHome", ip: "192.0.2.23" },
       hasWifiDevice: true,
-      connectionExpected: true,
+      mayConnectByItself: true,
       uptimeSeconds: 42,
     });
   });
@@ -219,7 +219,7 @@ describe("status", () => {
   describe("not connected: can a connection still come up by itself?", () => {
     const expected = async (deviceStatus: string, saved: CommandResult) => {
       const { run } = fakeRun({ ...NMCLI_VERSION, ...GENERAL_DISCONNECTED, [DEVICE_STATUS]: ok(deviceStatus), [SAVED_CONNECTIONS]: saved });
-      return (await createNetworkService({ run, uptime: () => 1 }).status()).connectionExpected;
+      return (await createNetworkService({ run, uptime: () => 1 }).status()).mayConnectByItself;
     };
 
     test("no saved Wi-Fi and no cable: nothing to wait for", async () => {
@@ -232,6 +232,26 @@ describe("status", () => {
 
     test("a link in the middle of connecting is worth waiting for, saved or not", async () => {
       expect(await expected(fx.DEVICE_STATUS_WIFI_CONNECTING, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+    });
+
+    test("a cable that is plugged in is worth waiting for, even between attempts", async () => {
+      const idleCable = "eth0:ethernet:disconnected:\nwlan0:wifi:disconnected:\nlo:loopback:connected (externally):lo\n";
+      const cableConnecting = "eth0:ethernet:connecting (getting IP configuration):Wired connection 1\nwlan0:wifi:disconnected:\n";
+      expect(await expected(idleCable, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+      expect(await expected(cableConnecting, NOTHING_SAVED[SAVED_CONNECTIONS])).toBe(true);
+    });
+
+    test("when the overall state cannot be read, it waits", async () => {
+      const { run } = fakeRun({
+        ...NMCLI_VERSION,
+        "nmcli -t -f STATE general": { code: 1, stdout: "", stderr: "", missing: false, timedOut: false },
+        [DEVICE_STATUS]: ok(fx.DEVICE_STATUS_NOTHING_CONNECTED),
+      });
+      expect((await createNetworkService({ run, uptime: () => 1 }).status()).mayConnectByItself).toBe(true);
+    });
+
+    test("when reading the saved networks times out, it waits", async () => {
+      expect(await expected(fx.DEVICE_STATUS_NOTHING_CONNECTED, { code: null, stdout: "", stderr: "", missing: false, timedOut: true })).toBe(true);
     });
 
     test("when the saved networks cannot be read, it waits", async () => {
@@ -247,7 +267,7 @@ describe("status", () => {
       connected: false,
       connection: null,
       hasWifiDevice: false,
-      connectionExpected: true,
+      mayConnectByItself: true,
       uptimeSeconds: 5,
     });
     expect(await svc.scan()).toEqual({ status: "unmanaged" });

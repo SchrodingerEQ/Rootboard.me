@@ -12,7 +12,7 @@ function fakeService(): NetworkService {
       connected: false,
       connection: null,
       hasWifiDevice: true,
-      connectionExpected: true,
+      mayConnectByItself: true,
       uptimeSeconds: 10,
     })),
     scan: vi.fn(async () => ({ status: "ok" as const, networks: [] })),

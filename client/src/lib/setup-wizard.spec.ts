@@ -91,11 +91,11 @@ describe("boot network check", () => {
   });
 
   test("with no saved Wi-Fi and no cable there is nothing to wait for: the Network step opens once NetworkManager has settled", () => {
-    const nothingSaved = (uptimeSeconds: number) => ({ ...status(false, uptimeSeconds), connectionExpected: false });
+    const nothingSaved = (uptimeSeconds: number) => ({ ...status(false, uptimeSeconds), mayConnectByItself: false });
     expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS - 1), 20)).toBe("wait");
     expect(bootNetworkDecision(nothingSaved(BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("offline");
     // A saved network (or an unknown answer) still gets the full grace.
-    expect(bootNetworkDecision({ ...status(false, BOOT_NETWORK_SETTLE_SECONDS), connectionExpected: true }, 20)).toBe("wait");
+    expect(bootNetworkDecision({ ...status(false, BOOT_NETWORK_SETTLE_SECONDS), mayConnectByItself: true }, 20)).toBe("wait");
     expect(bootNetworkDecision(status(false, BOOT_NETWORK_SETTLE_SECONDS), 20)).toBe("wait");
   });
 
