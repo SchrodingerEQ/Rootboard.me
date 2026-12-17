@@ -1,8 +1,15 @@
-// Rootboard first-run wizard (beta-launch brief 03, decision 0018).
+// Rootboard first-run wizard (beta-launch brief 03, decision 0018) and
+// Settings → System → Power (decision 0030).
 //
 // Lets the kiosk app — which runs as an ordinary user, never root — join
-// Wi-Fi, scan for networks and set the time zone without a password prompt.
-// Nothing else: no other NetworkManager or systemd action is granted.
+// Wi-Fi, scan for networks, set the time zone, and restart or turn off the
+// unit, without a password prompt. Nothing else: no other NetworkManager or
+// systemd action is granted. (The "-multiple-sessions" pair is the same
+// restart and power-off while someone else is logged in, over SSH for
+// example: the person at the screen can still turn their own unit off.)
+//
+// The file keeps its first name, so installing a newer copy replaces the
+// older one in place.
 //
 // Granted to members of the "rootboard-system" group rather than a named
 // user, so this file carries no username. Add the user the kiosk service
@@ -20,7 +27,11 @@ polkit.addRule(function (action, subject) {
     "org.freedesktop.NetworkManager.settings.modify.system",
     "org.freedesktop.NetworkManager.network-control",
     "org.freedesktop.NetworkManager.wifi.scan",
-    "org.freedesktop.timedate1.set-timezone"
+    "org.freedesktop.timedate1.set-timezone",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions"
   ];
   if (allowed.indexOf(action.id) >= 0 && subject.isInGroup("rootboard-system")) {
     return polkit.Result.YES;

@@ -31,6 +31,7 @@ import { useOskMode } from "@/hooks/use-osk-mode";
 import { SETTINGS_CATEGORIES, categoryHasWarning, parentView, viewLabel, type SettingsView } from "./settings-nav";
 import { SystemDiagnostics } from "./system-diagnostics";
 import { PairDeviceSettings } from "./pair-device-settings";
+import { PowerSettings } from "./power-settings";
 import { describeWeatherStatus, type WeatherStatus } from "@/lib/weather-status";
 import { BrightnessControl } from "./brightness-control";
 import { WeatherLocationSettings } from "./weather-location-settings";
@@ -1274,6 +1275,11 @@ export function SettingsMenu({
                   </div>
                 </>
               )}
+
+              {/* Restart and Turn off (decision 0030). Last on the page, away
+                  from the buttons that are used often. */}
+              <Separator />
+              <PowerSettings />
             </div>
             )}
 

@@ -1,8 +1,9 @@
 /**
  * /api/system/* — Wi-Fi and time zone for the first-run wizard (beta-launch
- * brief 03, decision 0018). Everything that changes the system, or makes the
- * radio do something (a scan), is localhost-only: a phone on the LAN must not
- * be able to re-point the kiosk's Wi-Fi, paired or not. The two read-only
+ * brief 03, decision 0018), and restart / turn off (decision 0030).
+ * Everything that changes the system, or makes the radio do something (a
+ * scan), is localhost-only: a phone on the LAN must not be able to re-point
+ * the kiosk's Wi-Fi or switch the kiosk off, paired or not. The two read-only
  * GETs sit behind the LAN pairing guard like every other /api route
  * (middleware/lanAuth.ts, brief 05).
  *
@@ -14,8 +15,10 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import type { NetworkService } from "./services/networkService";
+import type { PowerService } from "./services/powerService";
 import { isSameOriginJsonRequest } from "./middleware/lanAuth";
 import { isPlausibleWifiPassword } from "@shared/system-network";
+import { POWER_ACTIONS } from "@shared/system-power";
 
 export const SYSTEM_ROUTE_PATHS = {
   networkStatus: "/api/system/network/status",
@@ -23,6 +26,7 @@ export const SYSTEM_ROUTE_PATHS = {
   networkConnect: "/api/system/network/connect",
   networkForget: "/api/system/network/forget",
   timezone: "/api/system/timezone",
+  power: "/api/system/power",
 } as const;
 
 /** 1–32 bytes (the 802.11 limit). A leading "-" is refused so nmcli can never
@@ -43,13 +47,34 @@ const connectBodySchema = z.object({ ssid: ssidSchema, password: pskSchema, hidd
 const forgetBodySchema = z.object({ ssid: ssidSchema });
 const timezoneBodySchema = z.object({ timezone: z.string().min(1).max(64) });
 
+const powerBodySchema = z.object({ action: z.enum(POWER_ACTIONS) });
+
 const UNMANAGED_MESSAGE = "This system's network and time are managed outside Rootboard";
+const POWER_NOT_SET_UP_MESSAGE =
+  "This Rootboard isn't set up to restart or turn itself off. The install guide's step 11 has the one command that allows it.";
+const POWER_UNMANAGED_MESSAGE = "This computer can't be restarted or turned off from Rootboard.";
+const POWER_FAILED_MESSAGE = "Rootboard couldn't do that. Nothing was changed.";
+
+/**
+ * How long after answering the screen the restart or power-off is started.
+ * The app is among the first things systemd stops, so the answer has to be on
+ * its way first; the pause also lets the screen say what is happening.
+ */
+export const POWER_START_DELAY_MS = 1500;
 
 export function registerSystemRoutes(
   app: Express,
-  deps: { service: NetworkService; isLocalRequest: (req: Request) => boolean },
+  deps: {
+    service: NetworkService;
+    power: PowerService;
+    /** True while an update or roll-back is being installed. */
+    updateInProgress: () => boolean;
+    isLocalRequest: (req: Request) => boolean;
+    powerStartDelayMs?: number;
+  },
 ): void {
-  const { service, isLocalRequest } = deps;
+  const { service, power, isLocalRequest } = deps;
+  const powerStartDelayMs = deps.powerStartDelayMs ?? POWER_START_DELAY_MS;
   // Two checks. The socket peer must be this machine. And the request must
   // be same-origin JSON, so a web page the kiosk's own browser happens to
   // open cannot form-POST to localhost and re-point the Wi-Fi.
@@ -151,6 +176,31 @@ export function registerSystemRoutes(
     } catch {
       console.error("[network] set time zone failed unexpectedly");
       res.status(500).json({ message: "Rootboard couldn't change the time zone." });
+    }
+  });
+
+  // Restart or turn off (Settings → System → Power). Cutting the power in the
+  // middle of an update can leave a half-installed app, so it waits for one.
+  app.post(SYSTEM_ROUTE_PATHS.power, async (req, res) => {
+    if (!localOnly(req, res)) return;
+    const parsed = powerBodySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Choose Restart or Turn off" });
+    const { action } = parsed.data;
+    if (deps.updateInProgress()) {
+      return res.status(409).json({ message: "An update is being installed. Wait until it has finished." });
+    }
+    try {
+      const readiness = await power.readiness(action);
+      if (readiness === "not-permitted") return res.status(409).json({ message: POWER_NOT_SET_UP_MESSAGE });
+      if (readiness === "unmanaged") return res.status(409).json({ message: POWER_UNMANAGED_MESSAGE });
+      res.json({ status: "started" });
+      setTimeout(() => {
+        // A refusal is logged by the service, with systemd's reason.
+        power.start(action).catch((error) => console.error(`[power] could not ask systemd: ${action}`, error));
+      }, powerStartDelayMs);
+    } catch (error) {
+      console.error(`[power] could not check whether ${action} is allowed`, error);
+      res.status(500).json({ message: POWER_FAILED_MESSAGE });
     }
   });
 }

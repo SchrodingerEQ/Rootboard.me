@@ -107,6 +107,8 @@ check "Firefox policies are installed" test -f /etc/firefox/policies/policies.js
 # The rules folder is closed to ordinary users, so this one needs sudo to look.
 if sudo -n true 2>/dev/null; then
   check "the polkit rule is installed" sudo -n test -f /etc/polkit-1/rules.d/50-rootboard-network.rules
+  # An older copy of the rule lacks these, and an app update never replaces it.
+  check "the polkit rule lets Settings restart the unit and turn it off" sudo -n sh -c 'grep -q "\"org.freedesktop.login1.power-off\"" "$1" && grep -q "\"org.freedesktop.login1.reboot\"" "$1"' sh /etc/polkit-1/rules.d/50-rootboard-network.rules
 else
   warn "could not look for the polkit rule (needs sudo): check /etc/polkit-1/rules.d/50-rootboard-network.rules by hand"
 fi

@@ -74,6 +74,10 @@ vi.mock("./services/configService", () => ({
   readDashboardConfig: vi.fn(() => ({ config: defaultDashboardConfig(), source: "default", warnings: [] })),
   writeDashboardConfig: vi.fn(),
 }));
+// Never the real thing: a test must not be able to restart the machine it runs on.
+vi.mock("./services/powerService", () => ({
+  powerService: { readiness: vi.fn(async () => "unmanaged"), start: vi.fn(async () => false) },
+}));
 vi.mock("./services/diagnosticsService", () => ({
   getDiagnostics: vi.fn(async (view: string) => ({ view })),
 }));
@@ -95,6 +99,7 @@ const LOCALHOST_ONLY = new Set([
   "POST /api/system/network/connect",
   "POST /api/system/network/forget",
   "POST /api/system/timezone",
+  "POST /api/system/power",
   "POST /api/google/start",
   "GET /api/google/callback",
   "POST /api/google/signout",
@@ -139,6 +144,7 @@ const INVENTORY = [
   "POST /api/system/network/forget",
   "GET /api/system/timezone",
   "POST /api/system/timezone",
+  "POST /api/system/power",
   "POST /api/google/start",
   "GET /api/google/callback",
   "GET /api/google/status",
