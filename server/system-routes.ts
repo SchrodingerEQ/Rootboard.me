@@ -195,15 +195,11 @@ export function registerSystemRoutes(
       if (readiness === "unmanaged") return res.status(409).json({ message: POWER_UNMANAGED_MESSAGE });
       res.json({ status: "started" });
       setTimeout(() => {
-        power.start(action).then(
-          (accepted) => {
-            if (!accepted) console.error(`[power] systemd did not accept: ${action}`);
-          },
-          () => console.error(`[power] could not ask systemd: ${action}`),
-        );
+        // A refusal is logged by the service, with systemd's reason.
+        power.start(action).catch((error) => console.error(`[power] could not ask systemd: ${action}`, error));
       }, powerStartDelayMs);
-    } catch {
-      console.error(`[power] could not check whether ${action} is allowed`);
+    } catch (error) {
+      console.error(`[power] could not check whether ${action} is allowed`, error);
       res.status(500).json({ message: POWER_FAILED_MESSAGE });
     }
   });

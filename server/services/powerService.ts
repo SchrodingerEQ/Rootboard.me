@@ -29,7 +29,12 @@ export function createPowerService(run: RunCommand = runCommand) {
   return {
     async readiness(action: PowerAction): Promise<PowerReadiness> {
       const asked = await run("busctl", ["call", ...LOGIN_MANAGER, CAN_METHOD[action]]);
-      if (asked.missing || asked.code !== 0) return "unmanaged";
+      if (asked.missing) return "unmanaged";
+      if (asked.code !== 0) {
+        // The reason goes to the log: the screen only says power is managed elsewhere.
+        console.error(`[power] the login manager could not be asked (exit ${asked.code ?? "none"}): ${asked.stderr.trim()}`);
+        return "unmanaged";
+      }
       // busctl prints the reply as a typed value: s "yes" | "challenge" | "no" | "na".
       if (/"yes"/.test(asked.stdout)) return "ready";
       if (/"challenge"/.test(asked.stdout)) return "not-permitted";
@@ -39,7 +44,10 @@ export function createPowerService(run: RunCommand = runCommand) {
     /** True when systemd accepted the request; the machine then goes down. */
     async start(action: PowerAction): Promise<boolean> {
       const asked = await run("systemctl", ["--no-ask-password", SYSTEMCTL_VERB[action]]);
-      return asked.code === 0;
+      if (asked.code === 0) return true;
+      // systemd's own words say why (a missing permission, another program blocking shutdown).
+      console.error(`[power] systemctl ${SYSTEMCTL_VERB[action]} was refused (exit ${asked.code ?? "none"}): ${asked.stderr.trim()}`);
+      return false;
     },
   };
 }

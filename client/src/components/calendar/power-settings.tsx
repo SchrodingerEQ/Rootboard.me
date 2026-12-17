@@ -53,7 +53,7 @@ export function PowerSettings() {
     }
     setPhase("idle");
     setConfirming(null);
-    toast({ title: `Couldn't ${action === "restart" ? "restart" : "turn off"}`, description: result.message, variant: "destructive" });
+    toast({ title: POWER_COPY[action].refused, description: result.message, variant: "destructive" });
   };
 
   const copy = confirming ? POWER_COPY[confirming] : null;

@@ -3,13 +3,14 @@ import type { PowerAction } from "@shared/system-power";
 /** The words for each action: its button, its confirmation, and what the screen says while it happens. */
 export const POWER_COPY: Record<
   PowerAction,
-  { button: string; title: string; description: string; working: string; stillOn: string }
+  { button: string; title: string; description: string; working: string; refused: string; stillOn: string }
 > = {
   restart: {
     button: "Restart",
     title: "Restart this Rootboard?",
     description: "The screen goes blank and Rootboard comes back by itself in about a minute.",
     working: "Restarting…",
+    refused: "Couldn't restart",
     stillOn: "This Rootboard didn't restart.",
   },
   "power-off": {
@@ -18,6 +19,7 @@ export const POWER_COPY: Record<
     description:
       "The screen goes dark in a few seconds. To turn it on again, unplug it and plug it back in (a Raspberry Pi 5 also has a power button).",
     working: "Turning off…",
+    refused: "Couldn't turn off",
     stillOn: "This Rootboard is still on.",
   },
 };
