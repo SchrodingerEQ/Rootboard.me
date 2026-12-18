@@ -11,6 +11,7 @@ A 24/7 Google Calendar kiosk application designed for Raspberry Pi with a touchs
 - **Power-Saving Mode** — Auto-dims after 5 minutes of inactivity, wakes on any touch
 - **Auto-Updates** — Daily check for new GitHub releases with one-tap install
 - **Safe Rollback** — Automatic backup before every update with manual rollback option
+- **Restart and Turn off** — Settings → System → Power, each behind a confirmation, so a kiosk does not have to be unplugged while it is running. On the kiosk's own screen only. A kiosk set up before v1.9.6 needs one install command run again first ([INSTALLATION.md, step 11](INSTALLATION.md#let-the-app-change-wi-fi-and-the-time-zone-polkit))
 - **Brightness Control** — Dim the screen from 30–100 % in the settings menu (set the monitor's own brightness for the daytime maximum — see [INSTALLATION.md](INSTALLATION.md#set-the-monitors-own-brightness-now))
 - **What to Wear** — A kid-friendly section that reads the weather forecast for the school day and suggests what to wear in the morning, what changes in the afternoon, and what to pack. Off by default: turn it on in Settings → Widgets. It needs a weather location (Settings → System → Weather) or a US zip code in its own settings
 - **Themes** — Built-in Default, Deep Space, Winter Holiday and Spooky looks, switchable from the settings menu; the Default manifest is written to be copied as the starting point for new themes

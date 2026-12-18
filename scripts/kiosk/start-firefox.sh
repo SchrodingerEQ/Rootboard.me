@@ -1,6 +1,6 @@
 #!/bin/bash
-# DRAFT, not yet run on a Pi (2026-12-15). Written for the first clean-card
-# build to prove; see scripts/kiosk/README.md.
+# Ran on two Raspberry Pi 5 units in December 2026 (the two clean-card
+# builds). scripts/kiosk/README.md says what has and has not been proven.
 #
 # Starts the kiosk browser once the app answers. Run from the desktop
 # session's autostart (labwc), as the desktop user. It waits for the app
