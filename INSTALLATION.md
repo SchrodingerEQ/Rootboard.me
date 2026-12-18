@@ -680,7 +680,12 @@ cd /home/pi/calendar-app
 rm -f calendar.db calendar.db-wal calendar.db-shm
 find data -mindepth 1 ! -name google-oauth-client.json -delete
 rm -rf ~/.npm ~/.cache/node-gyp ~/.cache/mozilla ~/.config/mozilla ~/.mozilla
-rm -f ~/*.log
+rm -f ~/*.log ~/.xsession-errors ~/.xsession-errors.old
+# If the unit took an update while you tried it: the backup that update kept.
+rm -rf .update-backups .update-temp
+# If your own touchscreen was plugged in: the line the system wrote for it.
+# The owner's screen gets its own the first time it is plugged in.
+rm -f ~/.config/labwc/rc.xml
 
 # 3. Forget any Wi-Fi network the build joined.
 nmcli -t -f NAME,TYPE connection show | sed -n 's/:802-11-wireless$//p' \
@@ -702,6 +707,10 @@ Then empty the journal and shut down:
 sudo journalctl --rotate && sudo journalctl --vacuum-time=1s
 sudo shutdown now
 ```
+
+**An owner's password, if they should be able to log in** (to work on the unit themselves, or to let their own AI assistant in over SSH). A card flashed as in step 2 with a key and no password accepts no password login. Before the last shutdown: set the password for the kiosk's user yourself (`sudo passwd <kiosk-user>`; choose a real one, since this login has full control of the unit), change `PasswordAuthentication no` to `yes` in `/etc/ssh/sshd_config.d/50-cloud-init.conf`, run `sudo systemctl reload ssh`, and test one login with the password and no key (`ssh -o PubkeyAuthentication=no <kiosk-user>@<kiosk-address> true`). Give the owner the address, the login name and the password, and tell them `passwd` changes it. On the December 2026 image the setting was still in place after a reboot.
+
+**Your own key comes off last.** The check's WARN line about `~/.ssh/authorized_keys` is your key. Remove it in the same command as the shutdown (`rm -f ~/.ssh/authorized_keys`), because after that you cannot log in again without the owner's password.
 
 Do not start the unit again to look. Starting the app creates `calendar.db` again and opening the browser creates a Firefox profile, so the next power-on belongs to its owner. They get the setup wizard's Welcome screen.
 
