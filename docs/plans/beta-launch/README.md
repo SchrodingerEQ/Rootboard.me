@@ -159,3 +159,4 @@ agent needs nothing from the planning conversation. The agent must:
 - [07 — Widget developer loop](07-widget-developer-loop.md)
 - [08 — Beta update channel](08-beta-update-channel.md)
 - [09 — Golden image and ship checklist](09-golden-image-and-ship-checklist.md)
+- [10 — Operating-system updates on a kiosk](10-operating-system-updates.md) (added 2026-12-17; parked by the founder, not part of the first shipped unit, and not in the order above: nothing waits on it)
