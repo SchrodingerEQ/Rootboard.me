@@ -1,6 +1,6 @@
 #!/bin/sh
-# DRAFT, not yet run on a Pi (2026-12-15). Written for the first clean-card
-# build to prove; see scripts/kiosk/README.md.
+# Ran on two Raspberry Pi 5 units in December 2026 (the two clean-card
+# builds). scripts/kiosk/README.md says what has and has not been proven.
 #
 # Re-activates Wi-Fi when NetworkManager has given up on it (INSTALLATION.md
 # step 12.3 explains the failure). Unlike the script in that step, this one

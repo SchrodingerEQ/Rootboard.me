@@ -1,6 +1,6 @@
 # 09 — Golden image, recipient card, install-guide fixes, dress rehearsal
 
-**Status:** Not started.
+**Status:** Partly done by hand, 2026-12-17; the brief itself has not been run. One unit was built from `INSTALLATION.md` at v1.9.4 on a wiped card, taken through setup by the founder on a touchscreen (Wi-Fi, Google sign-in, the update to v1.9.6, Restart, Turn off), sealed with the guide's "seal it and check it" section, and passed `scripts/image-check.sh` (`TASKS.md`, "two hardware runs", has the detail). For that unit the founder decided on an owner's password with password login on (this brief's decision on SSH), and no automatic operating-system updates (brief 10). A one-page note for the box and a user manual were written for that owner outside this repo. **Not done:** the provision script (brief 06), so the build was by hand; a second, spare card; `docs/recipient-card.md` and `docs/beta-note.md` as files here; the rehearsal steps for sending feedback, pairing, a widget from USB and a beta-channel update; the timings in §4.
 **Type:** Process + docs, with one hardware build. Last brief before the unit ships.
 **Depends on:** 03, 05, 06, 07, 08 merged and released; 02 verified on the kiosk; 00 §3.2 step 3 done (consent screen In production, with the production client's JSON ready to go on the card as `data/google-oauth-client.json`, decision 0017); 04 if the service is live.
 **Unblocks:** shipping.
